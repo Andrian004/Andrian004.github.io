@@ -360,21 +360,6 @@
         background: rgba(0, 229, 255, 0.45);
       }
 
-      /* Blinking cursor */
-      @keyframes blink-cursor {
-        0%,
-        49% {
-          opacity: 1;
-        }
-        50%,
-        100% {
-          opacity: 0;
-        }
-      }
-      .cursor-blink {
-        animation: blink-cursor 1.05s steps(1, end) infinite;
-      }
-
       /* Subtle dropdown entrance */
       @keyframes dropdown-slide {
         from {
@@ -479,7 +464,6 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .cursor-blink,
         .animate-dropdown,
         .boot-line {
           animation: none !important;
@@ -866,14 +850,19 @@
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-center justify-between text-label-sm">
                   <span class="text-on-surface-muted">GITHUB_ACTIVITY</span>
-                  <span class="text-success tabular-nums"
-                    >428 commits / 90d</span
+                  <span
+                    id="github-meta"
+                    class="text-on-surface-muted tabular-nums"
+                    title="Loading public GitHub activity…"
+                    >loading…</span
                   >
                 </div>
                 <div
                   id="github-grid"
-                  class="grid grid-cols-14 gap-1 pt-0.5"
-                  aria-label="GitHub contribution activity"
+                  class="grid gap-1 pt-0.5"
+                  style="grid-template-columns: repeat(13, minmax(0, 1fr))"
+                  role="img"
+                  aria-label="Public GitHub commit activity for the last 90 days"
                 >
                   <!-- Populated by JS -->
                 </div>
@@ -992,7 +981,7 @@
             year: "2026",
             files: ["README.md"],
             metrics: null,
-            preview: null,
+            preview: "https://wowocs.web.id",
             description:
               "Wowo CS is a cutting-edge customer support platform that leverages AI and real-time knowledge graph search to provide efficient and accurate responses to customer inquiries. It integrates seamlessly with existing support systems and enhances the overall customer experience.",
           },
@@ -1055,6 +1044,7 @@
 
         const COMMANDS = [
           { name: "help", desc: "List all available portfolio commands" },
+          { name: "shortcut", desc: "List keyboard shortcuts and their actions" },
           { name: "about", desc: "Developer bio, philosophy, and focus" },
           { name: "whoami", desc: "Print effective developer identity" },
           { name: "neofetch", desc: "Display Arch Linux system & dev panel" },
@@ -1062,6 +1052,11 @@
           { name: "projects", desc: "List all featured engineering projects" },
           { name: "projects list", desc: "Tabular list of projects" },
           { name: "projects show", desc: "Inspect project details (<name>)" },
+          {
+            name: "projects preview",
+            desc: "Open project preview in a new tab (<name>)",
+          },
+          { name: "cat", desc: "Print file contents (<filename>)" },
           { name: "experience", desc: "Work history and engineering roles" },
           { name: "education", desc: "Academic background & certifications" },
           { name: "contact", desc: "Email and availability channels" },
@@ -1077,6 +1072,61 @@
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
           { name: "exit", desc: "Close active pane or tab" },
+        ];
+
+        const SHORTCUTS = [
+          {
+            group: "Terminal Input",
+            items: [
+              { keys: ["Enter"], desc: "Run the current command" },
+              {
+                keys: ["Tab"],
+                desc: "Open autocomplete and cycle through suggestions",
+              },
+              {
+                keys: ["↑ / ↓"],
+                desc: "Cycle completion list or browse command history",
+              },
+              {
+                keys: ["→ / End"],
+                desc: "Accept the inline autosuggestion",
+              },
+              {
+                keys: ["Esc"],
+                desc: "Dismiss completions or cancel reverse history search",
+              },
+              {
+                keys: ["Ctrl", "R"],
+                desc: "Toggle reverse command history search",
+              },
+            ],
+          },
+          {
+            group: "Tabs & Panes",
+            items: [
+              {
+                keys: ["Ctrl", "Shift", "O"],
+                desc: "Open a new terminal tab",
+              },
+              {
+                keys: ["Ctrl", "Shift", "K"],
+                desc: "Close the active terminal tab",
+              },
+              { keys: ["Ctrl", "Tab"], desc: "Switch to the next tab" },
+              {
+                keys: ["Ctrl", "Shift", "D"],
+                desc: "Split the active pane vertically",
+              },
+              {
+                keys: ["Ctrl", "Shift", "E"],
+                desc: "Split the active pane horizontally",
+              },
+              {
+                keys: ["Ctrl", "Shift", "Arrow keys"],
+                desc: "Focus the previous or next pane",
+              },
+            ],
+          },
         ];
 
         const DIRS = {
@@ -1152,6 +1202,15 @@
           return tab;
         }
 
+        function openPreviewTab(project) {
+          const tab = createTab(`preview: ${project.name}`);
+          tab.kind = "preview";
+          tab.previewProject = project.name;
+          tab.previewUrl = project.preview;
+          tab.panes[0].title = `preview · ${project.name}`;
+          return tab;
+        }
+
         function getActiveTab() {
           return (
             state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0]
@@ -1209,7 +1268,7 @@
                   ╚═╝     ╚══════╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ </pre>`;
 
           const welcome = `<div class="boot-line flex flex-col gap-1 mt-1" style="animation-delay: 180ms;">
-          <div class="text-on-surface">Welcome to <span class="text-primary font-semibold">alex_tamax@portfolio</span> <span class="text-on-surface-muted">(Ubuntu Linux x86_64 · zsh 5.9 · kitty)</span></div>
+          <div class="text-on-surface">Welcome to <span class="text-primary font-semibold">alex_tamax@portfolio</span> <span class="text-on-surface-muted italic">(Type <span class="text-primary">help</span> for assistance)</span></div>
           <div class="text-on-surface-muted text-label-md">Full Stack Engineer crafting high-throughput APIs, developer tools, and cyberpunk-grade interfaces.</div>
           <div class="flex flex-wrap items-center gap-2 mt-1 text-label-md">
             <span class="text-on-surface-muted">Quick run:</span>
@@ -1308,6 +1367,39 @@
             </div>`;
               break;
 
+            case "shortcut":
+              out = `<div class="py-1 flex flex-col gap-3 text-label-md">
+              <div class="text-primary font-semibold">Keyboard Shortcuts:</div>
+              ${SHORTCUTS.map(
+                (section) => `
+                <div class="flex flex-col gap-1">
+                  <div class="text-secondary font-semibold">${escapeHtml(section.group)}</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                    ${section.items
+                      .map(
+                        (item) => `
+                      <div class="flex items-start gap-2">
+                        <span class="shrink-0 w-40 flex flex-wrap items-center gap-1">
+                          ${item.keys
+                            .map(
+                              (key) =>
+                                `<kbd class="px-1.5 py-0.5 rounded-xs bg-surface-container border border-outline text-primary font-label text-label-sm whitespace-nowrap">${escapeHtml(key)}</kbd>`,
+                            )
+                            .join('<span class="text-outline text-label-sm">+</span>')}
+                        </span>
+                        <span class="text-on-surface-muted">${escapeHtml(item.desc)}</span>
+                      </div>
+                    `,
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              `,
+              ).join("")}
+              <div class="text-on-surface-muted text-label-sm">Tip: double-click a tab to rename it, and drag a splitter to resize panes.</div>
+            </div>`;
+              break;
+
             case "whoami":
               out = `<div class="text-primary text-body-md">Alexander Pertamax — Full Stack &amp; Systems Developer (uid=1000(alex_tamax) gid=1000(wheel) groups=1000(wheel),docker)</div>`;
               break;
@@ -1345,6 +1437,20 @@
                 } else {
                   out = `<div class="text-error">projects: '${escapeHtml(arg2)}' not found. Run <span class="text-primary">projects list</span> to see available projects.</div>`;
                 }
+              } else if (arg1 === "preview") {
+                if (!arg2) {
+                  out = `<div class="text-error">projects preview: missing project name. Usage: <span class="text-primary">projects preview &lt;name&gt;</span></div>`;
+                } else {
+                  const proj = PROJECTS[arg2];
+                  if (!proj) {
+                    out = `<div class="text-error">projects: '${escapeHtml(arg2)}' not found. Run <span class="text-primary">projects list</span> to see available projects.</div>`;
+                  } else if (!proj.preview) {
+                    out = `<div class="text-warning">projects: no live preview available for '${escapeHtml(arg2)}'.</div>`;
+                  } else {
+                    out = `<div class="text-success text-label-md">Opening live preview for <span class="text-on-surface font-semibold">${escapeHtml(proj.name)}</span> in a new tab…</div>`;
+                    openPreviewTab(proj);
+                  }
+                }
               } else {
                 out = `<div class="py-1 flex flex-col gap-1 text-label-md">
                 <div class="text-primary font-semibold">~/projects (${Object.keys(PROJECTS).length} repositories)</div>
@@ -1355,14 +1461,37 @@
                     <button type="button" data-run-cmd="projects show ${p.name}" class="text-secondary font-semibold hover:text-primary hover:underline w-40 text-left">${p.name}/</button>
                     <span class="text-success text-label-sm">[${p.status}]</span>
                     <span class="text-on-surface-muted">${escapeHtml(p.tagline)}</span>
+                    ${p.preview ? `<button type="button" data-run-cmd="projects preview ${p.name}" class="text-label-sm text-primary border border-primary/40 rounded-xs px-1.5 hover:bg-primary/10">preview ↗</button>` : ""}
                   </div>
                 `,
                   )
                   .join("")}
-                <div class="text-on-surface-muted mt-1">Run <span class="text-primary">projects show &lt;name&gt;</span> or click any project in the Explorer pane.</div>
+                <div class="text-on-surface-muted mt-1">Run <span class="text-primary">projects show &lt;name&gt;</span>, <span class="text-primary">projects preview &lt;name&gt;</span>, or click any project in the Explorer pane.</div>
               </div>`;
               }
               break;
+
+            case "cat": {
+              const fileArgs = parts.slice(1);
+              if (fileArgs.length === 0) {
+                out = `<div class="text-error">cat: missing operand</div>`;
+                break;
+              }
+              out = `<div class="flex flex-col gap-2">${fileArgs
+                .map((fileArg) => {
+                  const resolved = resolveVirtualPath(pane.cwd, fileArg);
+                  const file = getVirtualFile(resolved);
+                  if (!file) {
+                    return `<div class="text-error">cat: ${escapeHtml(fileArg)}: No such file or directory</div>`;
+                  }
+                  if (file.type === "dir") {
+                    return `<div class="text-error">cat: ${escapeHtml(fileArg)}: Is a directory</div>`;
+                  }
+                  return file.html;
+                })
+                .join("")}</div>`;
+              break;
+            }
 
             case "experience":
               out = `<div class="py-1 flex flex-col gap-2 text-label-md">
@@ -1396,14 +1525,20 @@
               break;
 
             case "social":
-            case "github":
+            case "github": {
+              const githubStat = githubActivity
+                ? `<span class="text-success">(${githubActivity.commits90} public commits / 90d)</span>`
+                : githubActivityError
+                  ? `<span class="text-warning">(activity unavailable)</span>`
+                  : `<span class="text-on-surface-muted">(loading public activity…)</span>`;
               out = `<div class="py-1 flex flex-col gap-1 text-label-md">
               <div class="text-secondary font-semibold">Profiles &amp; Links:</div>
-              <div><span class="text-primary w-20 inline-block">GitHub</span>  : <span class="text-on-surface">github.com/alex-tamax</span> <span class="text-success">(428 commits / 90d)</span></div>
-              <div><span class="text-primary w-20 inline-block">X</span>       : <span class="text-on-surface">@alex_tamax</span></div>
-              <div><span class="text-primary w-20 inline-block">LinkedIn</span>: <span class="text-on-surface">linkedin.com/in/alex-tamax</span></div>
+              <div><span class="text-primary w-20 inline-block">GitHub</span>  : <a href="https://github.com/${GITHUB_USERNAME}" target="_blank" rel="noopener noreferrer" class="text-on-surface underline hover:text-primary">github.com/${GITHUB_USERNAME}</a> ${githubStat}</div>
+              <div><span class="text-primary w-20 inline-block">Youtube</span> : <span class="text-on-surface">@BarBarPreneur</span></div>
+              <div><span class="text-primary w-20 inline-block">LinkedIn</span>: <span class="text-on-surface">linkedin.com/in/andri-adhi-nugroho-44934a285</span></div>
             </div>`;
               break;
+            }
 
             case "clear":
               pane.lines = [];
@@ -1533,6 +1668,178 @@
         }
 
         // =========================================================================
+        // 4b. VIRTUAL FILESYSTEM CONTENT (for `cat <filename>`)
+        // =========================================================================
+        function renderFileFrame(path, bodyHtml) {
+          return `<div class="py-1 flex flex-col gap-1.5">
+            <div class="flex items-center gap-2 text-label-sm text-on-surface-muted">
+              <span class="text-primary font-semibold">${escapeHtml(path)}</span>
+              <span class="text-outline">·</span>
+              <span>read-only</span>
+            </div>
+            ${bodyHtml}
+          </div>`;
+        }
+
+        function renderPlainFile(path, text) {
+          return renderFileFrame(
+            path,
+            `<pre class="p-gutter-sm bg-surface-container border border-outline/70 rounded-sm overflow-x-auto text-label-md text-on-surface font-body whitespace-pre-wrap break-words">${escapeHtml(text)}</pre>`,
+          );
+        }
+
+        function renderAboutFile() {
+          return renderFileFrame(
+            "~/about.md",
+            `<div class="flex flex-col gap-1.5 border-l-2 border-primary/50 pl-3 text-label-md">
+              <div class="text-primary font-semibold text-title-sm"># Alexander Pertamax</div>
+              <div class="text-secondary">Full Stack &amp; Systems Developer</div>
+              <p class="text-on-surface">I build resilient backend systems in Go &amp; Rust and high-craft interactive interfaces in TypeScript &amp; Next.js.</p>
+              <div class="text-primary mt-1">## Focus</div>
+              <ul class="list-disc list-inside text-on-surface-muted flex flex-col gap-0.5">
+                <li>Distributed systems, gRPC pipelines, and real-time data infrastructure</li>
+                <li>Keyboard-first developer tooling and terminal-centric workflows</li>
+                <li>Sub-50ms APIs, clean architecture, and pragmatic observability</li>
+              </ul>
+              <div class="text-primary mt-1">## Currently</div>
+              <p class="text-on-surface-muted">Obsessed with Arch Linux, Neovim, Rust, and clean terminal aesthetics. Open to select freelance &amp; full-time roles.</p>
+            </div>`,
+          );
+        }
+
+        function renderSkillsFile() {
+          const skills = {
+            languages: ["TypeScript", "Go", "Rust", "Python", "SQL"],
+            frontend: ["Next.js", "React", "SolidJS", "Tailwind CSS", "WebGPU"],
+            backend: ["gRPC", "GraphQL", "PostgreSQL", "Redis", "Kafka"],
+            infrastructure: [
+              "Arch Linux",
+              "Docker",
+              "Kubernetes",
+              "Terraform",
+              "GitHub Actions",
+            ],
+          };
+          return renderPlainFile(
+            "~/skills.json",
+            JSON.stringify(skills, null, 2),
+          );
+        }
+
+        function renderContactFile() {
+          return renderPlainFile(
+            "~/contact.txt",
+            [
+              "Email    : alex_tamax@portfolio.dev",
+              "LinkedIn : linkedin.com/in/alex-tamax",
+              "X        : @alex_tamax",
+              "GitHub   : github.com/alex-tamax",
+              "Timezone : Asia/Jakarta (UTC+7)",
+              "Status   : Available for select freelance & full-time roles",
+            ].join("\n"),
+          );
+        }
+
+        function renderZshrcFile() {
+          return renderPlainFile(
+            "~/.zshrc",
+            [
+              "# ~/.zshrc — terminal-first workflow",
+              "export EDITOR=nvim",
+              "export BROWSER=firefox",
+              "export LANG=en_US.UTF-8",
+              "",
+              "alias ll='ls -lah'",
+              "alias gs='git status -sb'",
+              "alias gd='git diff'",
+              "alias k='kubectl'",
+              "alias dc='docker compose'",
+              "",
+              'eval "$(starship init zsh)"',
+              "zstyle ':completion:*' menu select",
+            ].join("\n"),
+          );
+        }
+
+        function renderReadmeFile(project) {
+          const previewHtml = project.preview
+            ? `<div class="flex flex-wrap items-center gap-2">
+                <span class="text-on-surface-muted">## Preview</span>
+                <button type="button" data-run-cmd="projects preview ${escapeHtml(project.name)}" class="text-primary underline hover:text-secondary break-all text-left">${escapeHtml(project.preview)}</button>
+              </div>`
+            : `<div class="text-on-surface-muted">## Preview<br />No live preview available for this project.</div>`;
+
+          return renderFileFrame(
+            `~/projects/${project.name}/README.md`,
+            `<div class="flex flex-col gap-2 text-label-md">
+              <div class="text-primary font-semibold text-title-sm"># ${escapeHtml(project.title)}</div>
+              <div class="text-secondary">${escapeHtml(project.tagline)}</div>
+              <p class="text-on-surface">${escapeHtml(project.description)}</p>
+              <div class="flex flex-wrap gap-1.5">
+                ${project.stack.map((s) => `<span class="px-1.5 py-0.5 rounded-xs bg-surface-container border border-outline text-secondary text-label-sm">${escapeHtml(s)}</span>`).join("")}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-label-md">
+                <div><span class="text-on-surface-muted">Status</span> : <span class="text-success">${escapeHtml(project.status)}</span></div>
+                <div><span class="text-on-surface-muted">Year</span>   : <span class="text-on-surface">${escapeHtml(project.year)}</span></div>
+                <div class="sm:col-span-2"><span class="text-on-surface-muted">Metrics</span>: <span class="text-accent">${escapeHtml(project.metrics || "n/a")}</span></div>
+              </div>
+              ${previewHtml}
+            </div>`,
+          );
+        }
+
+        function resolveVirtualPath(cwd, target) {
+          let path = target;
+          if (
+            path === "/home/alex_tamax" ||
+            path.startsWith("/home/alex_tamax/")
+          ) {
+            path = "~" + path.slice("/home/alex_tamax".length);
+          } else if (path !== "~" && !path.startsWith("~/")) {
+            path = cwd === "~" ? `~/${path}` : `${cwd}/${path}`;
+          } else if (path === "~") {
+            path = "~";
+          }
+
+          const segments = path.replace(/^~\/?/, "").split("/");
+          const normalized = [];
+          segments.forEach((segment) => {
+            if (!segment || segment === ".") return;
+            if (segment === "..") normalized.pop();
+            else normalized.push(segment);
+          });
+          return "~" + (normalized.length ? "/" + normalized.join("/") : "");
+        }
+
+        function getVirtualFile(path) {
+          if (!path) return null;
+          if (path === "~" || DIRS[path]) return { type: "dir" };
+
+          switch (path) {
+            case "~/about.md":
+              return { type: "file", html: renderAboutFile() };
+            case "~/skills.json":
+              return { type: "file", html: renderSkillsFile() };
+            case "~/contact.txt":
+              return { type: "file", html: renderContactFile() };
+            case "~/.zshrc":
+              return { type: "file", html: renderZshrcFile() };
+            default:
+              break;
+          }
+
+          const projectFile = path.match(/^~\/projects\/([^/]+)\/README\.md$/);
+          if (projectFile && PROJECTS[projectFile[1]]) {
+            return {
+              type: "file",
+              html: renderReadmeFile(PROJECTS[projectFile[1]]),
+            };
+          }
+
+          return null;
+        }
+
+        // =========================================================================
         // 5. RENDERING: TABS, PANES, EXPLORER, GITHUB GRID, STATUS BAR
         // =========================================================================
         function renderTabs() {
@@ -1547,7 +1854,7 @@
             class="group inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs cursor-pointer shrink-0 transition-colors duration-state-change ${
               isActive
                 ? "bg-surface border-b-2 border-primary text-on-surface"
-                : "bg-transparent text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high"
+                : "bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high"
             }"
           >
             <span class="w-1.5 h-1.5 rounded-full ${isActive ? "bg-success" : "bg-on-surface-muted/50"}" aria-hidden="true"></span>
@@ -1632,7 +1939,7 @@
                 <div class="text-label-md leading-snug"><span class="text-on-surface-muted">╭─[</span><span class="text-primary">alex_tamax</span><span class="text-on-surface-muted">@</span><span class="text-accent">portfolio</span><span class="text-on-surface-muted">]─[</span><span class="text-primary">${escapeHtml(pane.cwd)}</span><span class="text-on-surface-muted">]</span>${branchHtml}</div>
                 <div class="flex items-center text-body-md leading-snug mt-0.5">
                   <span class="text-on-surface-muted shrink-0">╰─</span><span class="text-success shrink-0 mr-2">❯</span>
-                  <div class="relative flex-1 min-w-0 flex items-center">
+                  <div class="relative flex-1 min-w-0 flex items-center min-h-5">
                     <!-- Ghost Autosuggestion Layer -->
                     <div class="pointer-events-none whitespace-pre font-body text-body-md flex items-center" aria-hidden="true">
                       <span class="invisible">${escapeHtml(pane.input)}</span><span class="text-on-surface-muted/60">${escapeHtml(suggestion)}</span>
@@ -1646,10 +1953,9 @@
                       autocapitalize="off"
                       spellcheck="false"
                       aria-label="Zsh command input"
-                      class="absolute inset-0 w-full bg-transparent border-0 p-0 m-0 text-on-surface font-body text-body-md focus:ring-0 focus:outline-none caret-primary"
+                      class="absolute inset-0 w-full bg-transparent border-0 p-0 m-0 text-on-surface font-body text-body-md leading-5 focus:ring-0 focus:outline-none caret-primary"
                     />
                   </div>
-                  ${isActive && !pane.input ? '<span class="w-2 h-4 bg-primary/90 cursor-blink shrink-0 ml-0.5" aria-hidden="true"></span>' : ""}
                 </div>
 
                 <!-- Tab Completion Dropdown -->
@@ -1696,9 +2002,46 @@
             .join("")}</div>`;
         }
 
+        function renderPreviewTab(tab) {
+          const project = PROJECTS[tab.previewProject] || {};
+          const title = project.title || tab.previewProject;
+          return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden">
+            <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
+              <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
+                <span class="w-2 h-2 rounded-full bg-error/70"></span>
+                <span class="w-2 h-2 rounded-full bg-warning/70"></span>
+                <span class="w-2 h-2 rounded-full bg-success/70"></span>
+              </span>
+              <span class="font-label text-label-sm text-on-surface truncate">${escapeHtml(title)}</span>
+              <span class="text-outline shrink-0">·</span>
+              <span class="text-on-surface-muted text-label-sm truncate hidden sm:inline">${escapeHtml(tab.previewUrl)}</span>
+              <a href="${escapeHtml(tab.previewUrl)}" target="_blank" rel="noopener noreferrer" class="ml-auto shrink-0 text-label-sm text-primary border border-primary/40 rounded-xs px-2 py-0.5 hover:bg-primary/10">open ↗</a>
+            </div>
+            <div class="flex-1 min-h-0 relative bg-white">
+              <iframe
+                src="${escapeHtml(tab.previewUrl)}"
+                title="${escapeHtml(title)} live preview"
+                class="absolute inset-0 w-full h-full border-0"
+                loading="eager"
+                referrerpolicy="no-referrer"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+                allowfullscreen
+              ></iframe>
+            </div>
+            <div class="px-gutter-md py-1 bg-surface-container border-t border-outline text-on-surface-muted text-label-sm shrink-0 truncate">
+              Live preview · if the site blocks framing, use <a href="${escapeHtml(tab.previewUrl)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">open ↗</a>
+            </div>
+          </div>`;
+        }
+
         function renderPanes() {
           const tab = getActiveTab();
           const container = document.getElementById("terminal-panes-container");
+          if (tab.kind === "preview") {
+            container.className = "flex-1 min-h-0 flex";
+            container.innerHTML = renderPreviewTab(tab);
+            return;
+          }
           container.className = "flex-1 min-h-0 flex gap-gutter-xs";
           container.innerHTML = buildLayoutHtml(tab.layout, tab);
 
@@ -1771,8 +2114,76 @@
         `;
         }
 
+        // --- Public GitHub activity (no token / auth required) ---
+        const GITHUB_USERNAME = "Andrian004";
+        const GITHUB_ACTIVITY_CACHE_KEY = `portfolio.githubActivity.${GITHUB_USERNAME}`;
+        const GITHUB_ACTIVITY_CACHE_TTL = 15 * 60 * 1000;
+
+        let githubActivity = null;
+        let githubActivityError = false;
+
+        function readGithubActivityCache() {
+          try {
+            const raw = localStorage.getItem(GITHUB_ACTIVITY_CACHE_KEY);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (
+              !data ||
+              data.username !== GITHUB_USERNAME ||
+              !Array.isArray(data.commitDates)
+            ) {
+              return null;
+            }
+            return data;
+          } catch {
+            return null;
+          }
+        }
+
+        function writeGithubActivityCache(data) {
+          try {
+            localStorage.setItem(
+              GITHUB_ACTIVITY_CACHE_KEY,
+              JSON.stringify(data),
+            );
+          } catch {
+            // Storage can be unavailable (private mode / blocked cookies).
+          }
+        }
+
+        function localDateKey(value) {
+          const date = value instanceof Date ? value : new Date(value);
+          if (Number.isNaN(date.getTime())) return "";
+          return [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, "0"),
+            String(date.getDate()).padStart(2, "0"),
+          ].join("-");
+        }
+
+        function buildGithubDays(commitDates, dayCount = 91) {
+          const counts = new Map();
+          commitDates.forEach((isoDate) => {
+            const key = localDateKey(isoDate);
+            if (!key) return;
+            counts.set(key, (counts.get(key) || 0) + 1);
+          });
+
+          const days = [];
+          const today = new Date();
+          today.setHours(12, 0, 0, 0);
+          for (let i = dayCount - 1; i >= 0; i--) {
+            const day = new Date(today);
+            day.setDate(today.getDate() - i);
+            const key = localDateKey(day);
+            days.push({ date: key, count: counts.get(key) || 0 });
+          }
+          return days;
+        }
+
         function renderGithubGrid() {
           const grid = document.getElementById("github-grid");
+          const meta = document.getElementById("github-meta");
           const levels = [
             "bg-surface border border-outline/60",
             "bg-primary/25",
@@ -1780,21 +2191,103 @@
             "bg-secondary/75",
             "bg-primary",
           ];
-          // Deterministic realistic commit pattern (42 cells = 14 cols x 3 rows)
-          const pattern = [
-            1, 2, 0, 3, 4, 2, 1, 0, 2, 3, 4, 1, 2, 3, 2, 4, 3, 1, 2, 4, 3, 2, 1,
-            4, 2, 3, 4, 2, 0, 1, 2, 4, 3, 1, 2, 3, 4, 2, 1, 0, 3, 4,
-          ];
-          grid.innerHTML = pattern
-            .map((lvl) => `<div class="h-2.5 rounded-xs ${levels[lvl]}"></div>`)
+
+          if (!githubActivity) {
+            meta.textContent = githubActivityError ? "unavailable" : "loading…";
+            meta.className = `tabular-nums ${
+              githubActivityError ? "text-warning" : "text-on-surface-muted"
+            }`;
+            meta.title = githubActivityError
+              ? "Public GitHub activity could not be loaded."
+              : "Loading public GitHub activity…";
+            grid.innerHTML = Array.from(
+              { length: 91 },
+              () =>
+                '<div class="h-2.5 rounded-xs bg-surface border border-outline/40"></div>',
+            ).join("");
+            return;
+          }
+
+          const days = buildGithubDays(githubActivity.commitDates);
+          grid.innerHTML = days
+            .map((day) => {
+              const level =
+                day.count >= 10
+                  ? 4
+                  : day.count >= 6
+                    ? 3
+                    : day.count >= 3
+                      ? 2
+                      : day.count >= 1
+                        ? 1
+                        : 0;
+              const label = `${day.date}: ${day.count} commit${day.count === 1 ? "" : "s"}`;
+              return `<div class="h-2.5 rounded-xs ${levels[level]}" title="${label}" aria-label="${label}"></div>`;
+            })
             .join("");
+
+          meta.textContent = `${githubActivity.commits90} commits / 90d`;
+          meta.className = "text-success tabular-nums";
+          meta.title = `Public commit activity for github.com/${GITHUB_USERNAME} · ${new Date(
+            githubActivity.fetchedAt,
+          ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        }
+
+        async function loadGithubActivity() {
+          const cached = readGithubActivityCache();
+          if (cached) {
+            githubActivity = cached;
+            renderGithubGrid();
+            if (Date.now() - (cached.fetchedAt || 0) < GITHUB_ACTIVITY_CACHE_TTL) {
+              return;
+            }
+          }
+
+          try {
+            const since = new Date();
+            since.setDate(since.getDate() - 90);
+            const query = encodeURIComponent(
+              `author:${GITHUB_USERNAME} committer-date:>=${localDateKey(since)}`,
+            );
+            const response = await fetch(
+              `https://api.github.com/search/commits?q=${query}&sort=committer-date&order=desc&per_page=100`,
+              { headers: { Accept: "application/vnd.github+json" } },
+            );
+            if (!response.ok) {
+              throw new Error(`GitHub API responded with ${response.status}`);
+            }
+
+            const payload = await response.json();
+            const data = {
+              username: GITHUB_USERNAME,
+              commits90: payload.total_count || 0,
+              commitDates: (payload.items || [])
+                .map((item) => item?.commit?.committer?.date)
+                .filter(Boolean),
+              fetchedAt: Date.now(),
+            };
+
+            githubActivity = data;
+            githubActivityError = false;
+            writeGithubActivityCache(data);
+          } catch {
+            githubActivityError = true;
+          }
+
+          renderGithubGrid();
         }
 
         function updateStatusBar() {
           const tab = getActiveTab();
+          document.getElementById("status-tab").textContent = `tab: ${tab.num}`;
+          if (tab.kind === "preview") {
+            document.getElementById("status-pane").textContent = "preview";
+            document.getElementById("status-cwd").textContent =
+              tab.previewProject || "";
+            return;
+          }
           const pane = getActivePane();
           const paneIdx = tab.panes.findIndex((p) => p.id === pane.id) + 1;
-          document.getElementById("status-tab").textContent = `tab: ${tab.num}`;
           document.getElementById("status-pane").textContent =
             `pane: ${paneIdx}`;
           document.getElementById("status-cwd").textContent = pane.cwd;
@@ -1837,7 +2330,7 @@
 
         function splitActivePane(dir) {
           const tab = getActiveTab();
-          if (tab.panes.length >= 3) return;
+          if (tab.kind === "preview" || tab.panes.length >= 3) return;
           const active = getActivePane();
           const newPane = createPane(active.cwd, false);
           const newLeaf = { type: "leaf", paneId: newPane.id };
@@ -2298,6 +2791,7 @@
         // Boot
         createTab("1: zsh ~");
         renderGithubGrid();
+        loadGithubActivity();
         renderAll();
         setupVerticalSplitter();
         setupHorizontalSplitter();
