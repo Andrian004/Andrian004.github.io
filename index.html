@@ -1,0 +1,2237 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alex_tamax@portfolio — zsh</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: "#00E5FF",
+              "on-primary": "#05060A",
+              secondary: "#A855F7",
+              "on-secondary": "#05060A",
+              accent: "#EC4899",
+              "on-accent": "#05060A",
+              success: "#39FF88",
+              "on-success": "#05060A",
+              warning: "#FBBF24",
+              "on-warning": "#05060A",
+              error: "#FF4D6D",
+              "on-error": "#05060A",
+              surface: "#0B1019",
+              "on-surface": "#DCE7F5",
+              "surface-dim": "#05060A",
+              "surface-container": "#0A0D14",
+              "surface-container-high": "#121A28",
+              "on-surface-muted": "#8896AB",
+              outline: "#1E293B",
+              "outline-active": "#00E5FF",
+            },
+            borderRadius: {
+              none: "0px",
+              xs: "2px",
+              sm: "4px",
+              DEFAULT: "6px",
+              md: "8px",
+              full: "9999px",
+            },
+            spacing: {
+              "gutter-xs": "4px",
+              "gutter-sm": "8px",
+              "gutter-md": "12px",
+              "gutter-lg": "16px",
+              "gutter-xl": "24px",
+              "pane-padding": "16px",
+              "bar-height-top": "38px",
+              "bar-height-bottom": "28px",
+            },
+            fontFamily: {
+              display: ['"Exo 2"', "sans-serif"],
+              headline: ['"JetBrains Mono"', "sans-serif"],
+              title: ['"JetBrains Mono"', "sans-serif"],
+              body: ['"JetBrains Mono"', "sans-serif"],
+              label: ['"JetBrains Mono"', "sans-serif"],
+            },
+            fontSize: {
+              "display-lg": [
+                "36px",
+                {
+                  lineHeight: "42px",
+                  letterSpacing: "-0.5px",
+                  fontWeight: "700",
+                },
+              ],
+              "display-lg-mobile": [
+                "28px",
+                {
+                  lineHeight: "34px",
+                  letterSpacing: "-0.25px",
+                  fontWeight: "700",
+                },
+              ],
+              "headline-md": [
+                "18px",
+                { lineHeight: "24px", letterSpacing: "0px", fontWeight: "700" },
+              ],
+              "title-sm": [
+                "14px",
+                { lineHeight: "20px", letterSpacing: "0px", fontWeight: "600" },
+              ],
+              "body-md": [
+                "13px",
+                { lineHeight: "20px", letterSpacing: "0px", fontWeight: "400" },
+              ],
+              "label-md": [
+                "12px",
+                {
+                  lineHeight: "16px",
+                  letterSpacing: "0.2px",
+                  fontWeight: "500",
+                },
+              ],
+              "label-sm": [
+                "11px",
+                {
+                  lineHeight: "14px",
+                  letterSpacing: "0.3px",
+                  fontWeight: "500",
+                },
+              ],
+            },
+            transitionDuration: {
+              "state-change": "140ms",
+              "dropdown-enter": "180ms",
+              "pane-transition": "220ms",
+            },
+            transitionDelay: {
+              "state-change": "0ms",
+              "dropdown-enter": "0ms",
+              "pane-transition": "0ms",
+            },
+            transitionTimingFunction: {
+              "state-change": "ease-out",
+              "dropdown-enter": "cubic-bezier(0.16, 1, 0.3, 1)",
+              "pane-transition": "cubic-bezier(0.2, 0, 0, 1)",
+            },
+          },
+        },
+      };
+      if (typeof module !== "undefined")
+        module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700&amp;family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style
+      data-stitch-css-vh="31795c55b9bfefee===
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Strict viewport lock */
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #05060A;
+      color: #DCE7F5;
+      font-family: &#34;JetBrains Mono&#34;, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #terminal-app {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Subtle cyberpunk scanlines &amp; ambient vignette */
+    .crt-scanlines {
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    .cyber-ambient {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(0, 229, 255, 0.06), transparent 42%),
+        radial-gradient(circle at 85% 82%, rgba(168, 85, 247, 0.06), transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(236, 72, 153, 0.02), transparent 60%);
+    }
+
+    /* Custom subtle terminal scrollbars */
+    .term-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .term-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .term-scroll::-webkit-scrollbar-thumb {
+      background: rgba(136, 150, 171, 0.25);
+      border-radius: 3px;
+    }
+    .term-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 229, 255, 0.45);
+    }
+
+    /* Blinking cursor */
+    @keyframes blink-cursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink-cursor 1.05s steps(1, end) infinite;
+    }
+
+    /* Subtle dropdown entrance */
+    @keyframes dropdown-slide {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-dropdown {
+      animation: dropdown-slide 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Subtle boot fade */
+    @keyframes boot-reveal {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .boot-line {
+      opacity: 0;
+      animation: boot-reveal 220ms ease-out forwards;
+    }
+
+    /* Active pane glow */
+    .pane-active {
+      border-color: rgba(0, 229, 255, 0.45);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.07), inset 0 0 0 1px rgba(0, 229, 255, 0.12);
+    }
+    .pane-inactive {
+      border-color: rgba(30, 41, 59, 0.9);
+      box-shadow: none;
+    }
+
+    /* Resizable splitters */
+    .splitter-v {
+      width: 5px;
+      cursor: col-resize;
+      transition: background-color 140ms ease-out;
+    }
+    .splitter-v:hover, .splitter-v.dragging {
+      background-color: rgba(0, 229, 255, 0.45);
+    }
+    .splitter-h {
+      height: 5px;
+      cursor: row-resize;
+      transition: background-color 140ms ease-out;
+    }
+    .splitter-h:hover, .splitter-h.dragging {
+      background-color: rgba(168, 85, 247, 0.45);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cursor-blink, .animate-dropdown, .boot-line {
+        animation: none !important;
+        opacity: 1 !important;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  "
+    >
+      .material-symbols-outlined {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* Strict viewport lock */
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background-color: #05060a;
+        color: #dce7f5;
+        font-family: "JetBrains Mono", monospace;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #terminal-app {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* Subtle cyberpunk scanlines & ambient vignette */
+      .crt-scanlines {
+        background: linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0) 50%,
+          rgba(0, 0, 0, 0.22) 50%
+        );
+        background-size: 100% 4px;
+      }
+
+      .cyber-ambient {
+        background:
+          radial-gradient(
+            circle at 18% 12%,
+            rgba(0, 229, 255, 0.06),
+            transparent 42%
+          ),
+          radial-gradient(
+            circle at 85% 82%,
+            rgba(168, 85, 247, 0.06),
+            transparent 45%
+          ),
+          radial-gradient(
+            circle at 50% 50%,
+            rgba(236, 72, 153, 0.02),
+            transparent 60%
+          );
+      }
+
+      /* Custom subtle terminal scrollbars */
+      .term-scroll::-webkit-scrollbar {
+        width: 5px;
+        height: 5px;
+      }
+      .term-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .term-scroll::-webkit-scrollbar-thumb {
+        background: rgba(136, 150, 171, 0.25);
+        border-radius: 3px;
+      }
+      .term-scroll::-webkit-scrollbar-thumb:hover {
+        background: rgba(0, 229, 255, 0.45);
+      }
+
+      /* Blinking cursor */
+      @keyframes blink-cursor {
+        0%,
+        49% {
+          opacity: 1;
+        }
+        50%,
+        100% {
+          opacity: 0;
+        }
+      }
+      .cursor-blink {
+        animation: blink-cursor 1.05s steps(1, end) infinite;
+      }
+
+      /* Subtle dropdown entrance */
+      @keyframes dropdown-slide {
+        from {
+          opacity: 0;
+          transform: translateY(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-dropdown {
+        animation: dropdown-slide 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Subtle boot fade */
+      @keyframes boot-reveal {
+        from {
+          opacity: 0;
+          transform: translateY(3px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .boot-line {
+        opacity: 0;
+        animation: boot-reveal 220ms ease-out forwards;
+      }
+
+      /* Active pane glow */
+      .pane-active {
+        border-color: rgba(0, 229, 255, 0.45);
+        box-shadow:
+          0 0 18px rgba(0, 229, 255, 0.07),
+          inset 0 0 0 1px rgba(0, 229, 255, 0.12);
+      }
+      .pane-inactive {
+        border-color: rgba(30, 41, 59, 0.9);
+        box-shadow: none;
+      }
+
+      /* Resizable splitters */
+      .splitter-v {
+        width: 5px;
+        cursor: col-resize;
+        transition: background-color 140ms ease-out;
+      }
+      .splitter-v:hover,
+      .splitter-v.dragging {
+        background-color: rgba(0, 229, 255, 0.45);
+      }
+      .splitter-h {
+        height: 5px;
+        cursor: row-resize;
+        transition: background-color 140ms ease-out;
+      }
+      .splitter-h:hover,
+      .splitter-h.dragging {
+        background-color: rgba(168, 85, 247, 0.45);
+      }
+
+      .name-gradient {
+        display: inline-block;
+        background: linear-gradient(
+          90deg,
+          #ff3b5c 0%,
+          #facc15 20%,
+          #22e58a 40%,
+          #00e5ff 60%,
+          #7c6aff 80%,
+          #ec4899 90%,
+          #ff3b5c 100%
+        );
+        background-size: 200% auto;
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+      }
+
+      .name-gradient.boot-line {
+        animation:
+          boot-reveal 220ms ease-out forwards,
+          gradient-flow 10s linear infinite;
+      }
+
+      @keyframes gradient-flow {
+        from {
+          background-position: 0% center;
+        }
+        to {
+          background-position: 200% center;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .name-gradient {
+          animation: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cursor-blink,
+        .animate-dropdown,
+        .boot-line {
+          animation: none !important;
+          opacity: 1 !important;
+        }
+        * {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-surface-dim text-on-surface font-body select-none">
+    <!-- Ambient Cyberpunk Background & Optional Scanlines -->
+    <div
+      class="fixed inset-0 cyber-ambient pointer-events-none z-0"
+      aria-hidden="true"
+    ></div>
+    <div
+      id="scanline-overlay"
+      class="fixed inset-0 crt-scanlines opacity-20 pointer-events-none z-40"
+      aria-hidden="true"
+    ></div>
+
+    <!-- Full-Viewport Terminal Emulator Shell -->
+    <div
+      id="terminal-app"
+      class="relative z-10 flex flex-col w-screen h-screen overflow-hidden p-gutter-xs sm:p-gutter-sm gap-gutter-xs bg-surface-dim/80"
+    >
+      <!-- A. TOP TERMINAL BAR -->
+      <header
+        class="flex items-center justify-between h-bar-height-top shrink-0 px-gutter-sm bg-surface-container border border-outline rounded-sm gap-gutter-sm"
+      >
+        <!-- Left: App Icon + Host + Tabs -->
+        <div class="flex items-center gap-gutter-sm min-w-0 flex-1">
+          <div
+            class="flex items-center gap-gutter-xs shrink-0 pr-gutter-sm border-r border-outline"
+          >
+            <span
+              class="material-symbols-outlined text-[16px] text-primary"
+              aria-hidden="true"
+              >terminal</span
+            >
+            <span
+              data-design-text-token="label-md"
+              class="font-label text-label-md font-semibold text-on-surface tracking-tight hidden sm:inline"
+            >
+              <span class="text-primary">alex_tamax</span
+              ><span class="text-on-surface-muted">@</span
+              ><span class="text-secondary">portfolio</span>
+            </span>
+          </div>
+
+          <!-- Terminal Tabs -->
+          <div
+            id="tab-bar"
+            role="tablist"
+            aria-label="Terminal tabs"
+            class="flex items-center gap-gutter-xs overflow-x-auto term-scroll min-w-0"
+          >
+            <!-- Tabs rendered dynamically -->
+          </div>
+
+          <!-- New Tab (+) Button -->
+          <button
+            id="btn-new-tab"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            title="New terminal tab (Ctrl+Shift+O)"
+            aria-label="New terminal tab"
+            class="inline-flex items-center justify-center w-6 h-6 shrink-0 rounded-xs bg-surface text-on-surface-muted border border-outline transition-colors duration-state-change ease-state-change hover:text-primary hover:border-primary/50 hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <span
+              class="material-symbols-outlined text-[15px]"
+              aria-hidden="true"
+              >add</span
+            >
+          </button>
+        </div>
+
+        <!-- Right: Status, Clock, Split Controls, Theme, Window Controls -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <!-- Mobile Pane Switcher -->
+          <div class="flex md:hidden items-center gap-gutter-xs">
+            <button
+              id="btn-mobile-term"
+              type="button"
+              class="px-gutter-xs py-0.5 rounded-xs bg-primary/15 text-primary border border-primary/40 text-label-sm"
+            >
+              term
+            </button>
+            <button
+              id="btn-mobile-info"
+              type="button"
+              class="px-gutter-xs py-0.5 rounded-xs bg-surface text-on-surface-muted border border-outline text-label-sm"
+            >
+              info
+            </button>
+          </div>
+
+          <!-- Quick Split Controls -->
+          <div
+            class="hidden lg:flex items-center gap-gutter-xs pr-gutter-sm border-r border-outline"
+          >
+            <button
+              id="btn-split-v"
+              type="button"
+              title="Split vertically (Ctrl+Shift+D)"
+              aria-label="Split terminal vertically"
+              class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-surface text-on-surface-muted border border-outline text-label-sm transition-colors duration-state-change hover:text-primary hover:border-primary/50"
+            >
+              <span
+                class="material-symbols-outlined text-[14px]"
+                aria-hidden="true"
+                >vertical_split</span
+              >
+            </button>
+            <button
+              id="btn-split-h"
+              type="button"
+              title="Split horizontally (Ctrl+Shift+E)"
+              aria-label="Split terminal horizontally"
+              class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-surface text-on-surface-muted border border-outline text-label-sm transition-colors duration-state-change hover:text-secondary hover:border-secondary/50"
+            >
+              <span
+                class="material-symbols-outlined text-[14px]"
+                aria-hidden="true"
+                >horizontal_split</span
+              >
+            </button>
+          </div>
+
+          <!-- Online Indicator -->
+          <div
+            class="hidden sm:flex items-center gap-1.5 px-gutter-xs py-0.5 rounded-xs bg-surface border border-outline"
+          >
+            <span
+              class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"
+              aria-hidden="true"
+            ></span>
+            <span
+              data-design-text-token="label-sm"
+              class="font-label text-label-sm text-success"
+              >ONLINE</span
+            >
+          </div>
+
+          <!-- Clock -->
+          <span
+            id="top-clock"
+            data-design-text-token="label-sm"
+            class="hidden sm:inline font-label text-label-sm text-on-surface-muted tabular-nums"
+            >01:20:00</span
+          >
+
+          <!-- Theme / Scanline Settings Button -->
+          <button
+            id="btn-theme-toggle"
+            type="button"
+            title="Toggle CRT scanlines &amp; theme preset"
+            aria-label="Toggle terminal visual settings"
+            class="inline-flex items-center justify-center w-6 h-6 rounded-xs bg-surface text-on-surface-muted border border-outline transition-colors duration-state-change hover:text-accent hover:border-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <span
+              class="material-symbols-outlined text-[14px]"
+              aria-hidden="true"
+              >tune</span
+            >
+          </button>
+
+          <!-- Window Controls -->
+          <div
+            class="hidden sm:flex items-center gap-1.5 pl-gutter-xs border-l border-outline"
+            aria-label="Window controls"
+          >
+            <button
+              id="win-min"
+              type="button"
+              title="Toggle sidebar"
+              aria-label="Toggle sidebar"
+              class="w-2.5 h-2.5 rounded-full bg-warning/80 hover:bg-warning transition-colors"
+            ></button>
+            <button
+              id="win-max"
+              type="button"
+              title="Toggle fullscreen"
+              aria-label="Toggle fullscreen"
+              class="w-2.5 h-2.5 rounded-full bg-success/80 hover:bg-success transition-colors"
+            ></button>
+            <button
+              id="win-close"
+              type="button"
+              title="Reset session"
+              aria-label="Reset session"
+              class="w-2.5 h-2.5 rounded-full bg-error/80 hover:bg-error transition-colors"
+            ></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- B. TERMINAL WORKSPACE -->
+      <main
+        id="workspace"
+        class="flex-1 min-h-0 flex flex-row gap-0 overflow-hidden"
+      >
+        <!-- LEFT: Main Interactive Terminal Area (~65% default) -->
+        <section
+          id="left-pane-group"
+          class="flex flex-col min-w-0 min-h-0 flex-1 md:flex-none"
+          style="width: 65%"
+        >
+          <div
+            id="terminal-panes-container"
+            class="flex-1 min-h-0 flex flex-col gap-gutter-xs"
+          >
+            <!-- Terminal panes rendered dynamically -->
+          </div>
+        </section>
+
+        <!-- Draggable Vertical Splitter between Terminal (65%) and Info/Explorer (35%) -->
+        <div
+          id="main-v-splitter"
+          class="hidden md:flex items-center justify-center splitter-v shrink-0 mx-0.5 rounded-full"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize workspace panes"
+        >
+          <div class="w-px h-8 bg-outline"></div>
+        </div>
+
+        <!-- RIGHT: Secondary Information Pane + Project Explorer (~35% default) -->
+        <aside
+          id="right-pane-group"
+          class="hidden md:flex flex-col min-w-0 min-h-0 flex-1 overflow-hidden"
+        >
+          <!-- D. Secondary Information Pane (Top ~52%) -->
+          <section
+            id="sysinfo-pane"
+            class="flex flex-col min-h-0 bg-surface-container border border-outline rounded-sm overflow-hidden"
+            style="height: 52%"
+          >
+            <div
+              class="flex items-center justify-between px-gutter-md py-gutter-xs bg-surface border-b border-outline shrink-0"
+            >
+              <div class="flex items-center gap-gutter-xs">
+                <span
+                  class="material-symbols-outlined text-[14px] text-secondary"
+                  aria-hidden="true"
+                  >monitoring</span
+                >
+                <span
+                  data-design-text-token="label-sm"
+                  class="font-label text-label-sm text-on-surface"
+                  >sysinfo // telemetry</span
+                >
+              </div>
+              <span
+                data-design-text-token="label-sm"
+                class="font-label text-label-sm text-success"
+                >● AVAILABLE</span
+              >
+            </div>
+
+            <div
+              class="flex-1 min-h-0 overflow-y-auto term-scroll p-gutter-md flex flex-col gap-gutter-md text-body-md select-text"
+            >
+              <!-- Profile Summary -->
+              <div
+                class="flex flex-col gap-1 border-b border-outline/70 pb-gutter-sm"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-primary font-semibold"
+                    >Alexander Pertamax</span
+                  >
+                  <span
+                    class="text-label-sm text-secondary px-1.5 py-0.5 rounded-xs bg-secondary/10 border border-secondary/30"
+                    >Full Stack</span
+                  >
+                </div>
+                <p class="text-label-md text-on-surface-muted leading-relaxed">
+                  Systems-minded developer building fast web platforms,
+                  developer tooling, and distributed APIs.
+                </p>
+              </div>
+
+              <!-- System Telemetry -->
+              <div
+                class="grid grid-cols-2 gap-x-gutter-md gap-y-1 text-label-md border-b border-outline/70 pb-gutter-sm tabular-nums"
+              >
+                <div class="flex justify-between">
+                  <span class="text-on-surface-muted">KERNEL</span
+                  ><span class="text-on-surface">6.12.4-arch1</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-on-surface-muted">SHELL</span
+                  ><span class="text-primary">zsh 5.9</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-on-surface-muted">UPTIME</span
+                  ><span class="text-on-surface" id="sys-uptime"
+                    >4d 18h 22m</span
+                  >
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-on-surface-muted">LOCALE</span
+                  ><span class="text-on-surface">UTC+7 / Remote</span>
+                </div>
+              </div>
+
+              <!-- Technical Skills -->
+              <div
+                class="flex flex-col gap-1.5 border-b border-outline/70 pb-gutter-sm"
+              >
+                <div
+                  class="flex items-center justify-between text-label-sm text-on-surface-muted"
+                >
+                  <span>STACK_PROFICIENCY</span>
+                  <span>[top]</span>
+                </div>
+                <div class="flex flex-col gap-1 text-label-md tabular-nums">
+                  <div class="flex items-center gap-2">
+                    <span class="w-24 text-primary shrink-0">TypeScript</span>
+                    <div
+                      class="flex-1 h-1.5 bg-surface rounded-xs overflow-hidden"
+                    >
+                      <div class="h-full bg-primary" style="width: 94%"></div>
+                    </div>
+                    <span class="text-on-surface-muted w-8 text-right"
+                      >94%</span
+                    >
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-24 text-secondary shrink-0">Golang</span>
+                    <div
+                      class="flex-1 h-1.5 bg-surface rounded-xs overflow-hidden"
+                    >
+                      <div class="h-full bg-secondary" style="width: 50%"></div>
+                    </div>
+                    <span class="text-on-surface-muted w-8 text-right"
+                      >50%</span
+                    >
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-24 text-accent shrink-0">Next.js</span>
+                    <div
+                      class="flex-1 h-1.5 bg-surface rounded-xs overflow-hidden"
+                    >
+                      <div class="h-full bg-accent" style="width: 92%"></div>
+                    </div>
+                    <span class="text-on-surface-muted w-8 text-right"
+                      >92%</span
+                    >
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-24 text-success shrink-0">Linux</span>
+                    <div
+                      class="flex-1 h-1.5 bg-surface rounded-xs overflow-hidden"
+                    >
+                      <div class="h-full bg-success" style="width: 75%"></div>
+                    </div>
+                    <span class="text-on-surface-muted w-8 text-right"
+                      >75%</span
+                    >
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-24 text-neutral-400 shrink-0">Docker</span>
+                    <div
+                      class="flex-1 h-1.5 bg-surface rounded-xs overflow-hidden"
+                    >
+                      <div
+                        class="h-full bg-neutral-400"
+                        style="width: 80%"
+                      ></div>
+                    </div>
+                    <span class="text-on-surface-muted w-8 text-right"
+                      >80%</span
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <!-- GitHub Activity -->
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-label-sm">
+                  <span class="text-on-surface-muted">GITHUB_ACTIVITY</span>
+                  <span class="text-success tabular-nums"
+                    >428 commits / 90d</span
+                  >
+                </div>
+                <div
+                  id="github-grid"
+                  class="grid grid-cols-14 gap-1 pt-0.5"
+                  aria-label="GitHub contribution activity"
+                >
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Draggable Horizontal Splitter between SysInfo and Project Explorer -->
+          <div
+            id="right-h-splitter"
+            class="flex items-center justify-center splitter-h shrink-0 my-0.5 rounded-full"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize info and project panes"
+          >
+            <div class="h-px w-8 bg-outline"></div>
+          </div>
+
+          <!-- E. Project Explorer Pane (Bottom ~48%) -->
+          <section
+            id="explorer-pane"
+            class="flex-1 flex flex-col min-h-0 bg-surface-container border border-outline rounded-sm overflow-hidden"
+          >
+            <div
+              class="flex items-center justify-between px-gutter-md py-gutter-xs bg-surface border-b border-outline shrink-0"
+            >
+              <div class="flex items-center gap-gutter-xs">
+                <span
+                  class="material-symbols-outlined text-[14px] text-primary"
+                  aria-hidden="true"
+                  >account_tree</span
+                >
+                <span
+                  data-design-text-token="label-sm"
+                  class="font-label text-label-sm text-on-surface"
+                  >explorer // ~/projects</span
+                >
+              </div>
+              <span
+                data-design-text-token="label-sm"
+                class="font-label text-label-sm text-on-surface-muted"
+                >5 dirs</span
+              >
+            </div>
+
+            <div
+              id="project-tree"
+              class="flex-1 min-h-0 overflow-y-auto term-scroll p-gutter-md text-body-md"
+            >
+              <!-- Interactive tree rendered dynamically -->
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <!-- 10. FOOTER / STATUS BAR -->
+      <footer
+        class="flex items-center justify-between h-bar-height-bottom shrink-0 px-gutter-sm bg-surface-container border border-outline rounded-sm text-label-sm font-label tabular-nums overflow-hidden"
+      >
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <span
+            class="inline-flex items-center gap-1.5 text-success font-semibold shrink-0"
+          >
+            <span
+              class="w-1.5 h-1.5 rounded-full bg-success"
+              aria-hidden="true"
+            ></span>
+            zsh
+          </span>
+          <span class="text-outline">|</span>
+          <span id="status-tab" class="text-primary shrink-0">tab: 1</span>
+          <span class="text-outline">|</span>
+          <span id="status-pane" class="text-secondary shrink-0">pane: 1</span>
+          <span class="text-outline hidden sm:inline">|</span>
+          <span
+            id="status-cwd"
+            class="text-on-surface-muted truncate hidden sm:inline"
+            >~/projects</span
+          >
+        </div>
+
+        <div
+          class="hidden lg:flex items-center gap-gutter-md text-on-surface-muted shrink-0"
+        >
+          <span><kbd class="text-primary">Tab</kbd> Complete</span>
+          <span><kbd class="text-secondary">Ctrl+R</kbd> History</span>
+          <span><kbd class="text-accent">Ctrl+Shift+D</kbd> Split</span>
+          <span><kbd class="text-on-surface">Ctrl+Shift+O</kbd> New Tab</span>
+        </div>
+
+        <div
+          class="flex items-center gap-gutter-xs text-on-surface-muted shrink-0"
+        >
+          <span class="text-primary">UTF-8</span>
+          <span class="text-outline">·</span>
+          <span class="text-success">24-bit</span>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // =========================================================================
+        // 1. PORTFOLIO DATA & COMMAND REGISTRY
+        // =========================================================================
+        const PROJECTS = {
+          "data-marketplace": {
+            name: "data-marketplace",
+            title: "Nexus Data Marketplace",
+            tagline:
+              "Decentralized dataset exchange with zero-knowledge verification",
+            stack: ["Go", "TypeScript", "Next.js", "PostgreSQL", "gRPC"],
+            status: "Production",
+            year: "2026",
+            files: ["project.info", "README.md"],
+            metrics: "14k+ datasets indexed · <45ms query latency",
+            preview: null,
+            description:
+              "High-throughput marketplace enabling researchers and ML teams to license verifiable datasets with automated schema validation and streaming parquet previews.",
+          },
+          "home-studio-ai": {
+            name: "home-studio-ai",
+            title: "Home Studio AI",
+            tagline:
+              "Local-first spatial interior redesign & lighting simulator",
+            stack: ["TypeScript", "React", "Python", "FastAPI", "WebGPU"],
+            status: "Active",
+            year: "2025",
+            files: ["project.info", "README.md"],
+            metrics: "2.4k GitHub stars · 60fps viewport preview",
+            preview: null,
+            description:
+              "Privacy-preserving interior design studio running diffusion depth-conditioning pipelines locally with real-time material and cyberpunk/minimalist lighting presets.",
+          },
+          "wowo-docs": {
+            name: "wowo-docs",
+            title: "Wowo Docs",
+            tagline:
+              "Keyboard-driven technical documentation engine for engineering teams",
+            stack: ["Next.js", "MDX", "Tailwind", "Rust (WASM)", "Algolia"],
+            status: "Open Source",
+            year: "2025",
+            files: ["project.info", "README.md"],
+            metrics: "0.8ms client-side fuzzy search · 100 Lighthouse",
+            preview: null,
+            description:
+              "Compile-time MDX documentation generator featuring a Rust/WASM search index, interactive API playgrounds, and Vim-style navigation.",
+          },
+          "dev-new-tab": {
+            name: "dev-new-tab",
+            title: "Dev New Tab",
+            tagline:
+              "Minimalist terminal-inspired browser startpage for developers",
+            stack: ["TypeScript", "SolidJS", "IndexedDB", "CSS Grid"],
+            status: "Released",
+            year: "2024",
+            files: ["project.info", "README.md"],
+            metrics: "18k+ active users · 12KB gzipped",
+            preview: null,
+            description:
+              "Zero-bloat browser new-tab replacement with custom bang shortcuts, GitHub PR queue, and local Pomodoro daemon.",
+          },
+          portfolio: {
+            name: "portfolio",
+            title: "Cyberpunk Zsh Portfolio",
+            tagline: "Interactive Arch/Kitty/Zsh terminal emulator portfolio",
+            stack: ["HTML5", "Tailwind CSS", "Vanilla JS", "JetBrains Mono"],
+            status: "Live",
+            year: "2026",
+            files: ["project.info", "README.md"],
+            metrics: "100vh/100vw locked · Full Zsh simulator",
+            preview: null,
+            description:
+              "This environment: a multi-tab, split-pane Zsh simulator with inline autosuggestions, Tab completion, Ctrl+R history search, and draggable layouts.",
+          },
+        };
+
+        const COMMANDS = [
+          { name: "help", desc: "List all available portfolio commands" },
+          { name: "about", desc: "Developer bio, philosophy, and focus" },
+          { name: "whoami", desc: "Print effective developer identity" },
+          { name: "neofetch", desc: "Display Arch Linux system & dev panel" },
+          { name: "skills", desc: "Technical stack and proficiency matrix" },
+          { name: "projects", desc: "List all featured engineering projects" },
+          { name: "projects list", desc: "Tabular list of projects" },
+          { name: "projects show", desc: "Inspect project details (<name>)" },
+          { name: "experience", desc: "Work history and engineering roles" },
+          { name: "education", desc: "Academic background & certifications" },
+          { name: "contact", desc: "Email and availability channels" },
+          { name: "social", desc: "GitHub, X, LinkedIn, and blog links" },
+          { name: "github", desc: "Recent open-source activity & repos" },
+          { name: "clear", desc: "Clear current terminal pane buffer" },
+          { name: "history", desc: "Show command history for this tab" },
+          { name: "pwd", desc: "Print current working directory" },
+          { name: "ls", desc: "List directory contents" },
+          { name: "cd", desc: "Change directory (~, ~/projects, ..)" },
+          { name: "theme", desc: "Toggle CRT scanlines or accent preset" },
+          { name: "split", desc: "Split active pane (vertical | horizontal)" },
+          { name: "unsplit", desc: "Close active split pane" },
+          { name: "newtab", desc: "Open a new terminal tab" },
+          { name: "exit", desc: "Close active pane or tab" },
+        ];
+
+        const DIRS = {
+          "~": [
+            "projects/",
+            "about.md",
+            "skills.json",
+            "contact.txt",
+            ".zshrc",
+          ],
+          "~/projects": Object.keys(PROJECTS).map((k) => k + "/"),
+        };
+        Object.keys(PROJECTS).forEach((k) => {
+          DIRS[`~/projects/${k}`] = PROJECTS[k].files;
+        });
+
+        // =========================================================================
+        // 2. APPLICATION STATE (TABS, PANES, HISTORY, SETTINGS)
+        // =========================================================================
+        let tabCounter = 1;
+        let paneCounter = 1;
+        let scanlinesEnabled = true;
+        let selectedProject = "data-marketplace";
+        let expandedProjects = new Set(["data-marketplace"]);
+
+        const state = {
+          tabs: [],
+          activeTabId: null,
+        };
+
+        function createPane(cwd = "~/projects", withWelcome = false) {
+          const id = "pane-" + paneCounter++;
+          const pane = {
+            id,
+            title: `zsh · ${cwd}`,
+            cwd,
+            branch: cwd.startsWith("~/projects") ? "main" : "",
+            lines: [],
+            input: "",
+            historyIndex: -1,
+            completions: [],
+            completionIndex: -1,
+            searchMode: false,
+            searchQuery: "",
+          };
+          if (withWelcome) {
+            pane.lines = getInitialBootLines();
+          } else {
+            pane.lines = [
+              `<div class="text-on-surface-muted text-label-md">Initialized new zsh session in <span class="text-primary">${escapeHtml(cwd)}</span>. Type <button type="button" data-run-cmd="help" class="text-primary underline hover:text-secondary">help</button> for commands.</div>`,
+            ];
+          }
+          return pane;
+        }
+
+        function createTab(title) {
+          const num = tabCounter++;
+          const firstPane = createPane("~/projects", num === 1);
+          const tab = {
+            id: "tab-" + num,
+            num,
+            title: title || `${num}: zsh ~`,
+            splitDir: "vertical", // 'vertical' (side-by-side) or 'horizontal' (stacked)
+            panes: [firstPane],
+            activePaneId: firstPane.id,
+            history: ["neofetch", "projects list", "skills"],
+          };
+          state.tabs.push(tab);
+          state.activeTabId = tab.id;
+          return tab;
+        }
+
+        function getActiveTab() {
+          return (
+            state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0]
+          );
+        }
+
+        function getActivePane() {
+          const tab = getActiveTab();
+          return (
+            tab.panes.find((p) => p.id === tab.activePaneId) || tab.panes[0]
+          );
+        }
+
+        // =========================================================================
+        // 3. HELPERS & INITIAL BOOT CONTENT
+        // =========================================================================
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        function levenshtein(a, b) {
+          const m = a.length,
+            n = b.length;
+          const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+          for (let i = 0; i <= m; i++) dp[i][0] = i;
+          for (let j = 0; j <= n; j++) dp[0][j] = j;
+          for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+              dp[i][j] =
+                a[i - 1] === b[j - 1]
+                  ? dp[i - 1][j - 1]
+                  : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+            }
+          }
+          return dp[m][n];
+        }
+
+        function getInitialBootLines() {
+          const asciiLogo = `<pre class="name-gradient text-primary font-semibold leading-tight text-[8px] sm:text-label-md overflow-x-auto boot-line" style="animation-delay: 40ms;">
+ █████╗ ██╗     ███████╗██╗  ██╗ █████╗ ███╗   ██╗██████╗ ███████╗██████╗
+██╔══██╗██║     ██╔════╝╚██╗██╔╝██╔══██╗████╗  ██║██╔══██╗██╔════╝██╔══██╗
+███████║██║     █████╗   ╚███╔╝ ███████║██╔██╗ ██║██║  ██║█████╗  ██████╔╝
+██╔══██║██║     ██╔══╝   ██╔██╗ ██╔══██║██║╚██╗██║██║  ██║██╔══╝  ██╔══██╗
+██║  ██║███████╗███████╗██╔╝ ██╗██║  ██║██║ ╚████║██████╔╝███████╗██║  ██║
+╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝╚═════╝ ╚══════╝╚═╝  ╚═
+                  ██████╗ ███████╗██████╗ ████████╗ █████╗ ███╗   ███╗ █████╗ ██╗  ██╗
+                  ██╔══██╗██╔════╝██╔══██╗╚══██╔══╝██╔══██╗████╗ ████║██╔══██╗╚██╗██╔╝
+                  ██████╔╝█████╗  ██████╔╝   ██║   ███████║██╔████╔██║███████║ ╚███╔╝
+                  ██╔═══╝ ██╔══╝  ██╔══██╗   ██║   ██╔══██║██║╚██╔╝██║██╔══██║ ██╔██╗
+                  ██║     ███████╗██║  ██║   ██║   ██║  ██║██║ ╚═╝ ██║██║  ██║██╔╝ ██╗
+                  ╚═╝     ╚══════╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ </pre>`;
+
+          const welcome = `<div class="boot-line flex flex-col gap-1 mt-1" style="animation-delay: 180ms;">
+          <div class="text-on-surface">Welcome to <span class="text-primary font-semibold">alex_tamax@portfolio</span> <span class="text-on-surface-muted">(Ubuntu Linux x86_64 · zsh 5.9 · kitty)</span></div>
+          <div class="text-on-surface-muted text-label-md">Full Stack Engineer crafting high-throughput APIs, developer tools, and cyberpunk-grade interfaces.</div>
+          <div class="flex flex-wrap items-center gap-2 mt-1 text-label-md">
+            <span class="text-on-surface-muted">Quick run:</span>
+            <button type="button" data-run-cmd="help" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-primary/40 text-primary hover:bg-primary/15 transition-colors">help</button>
+            <button type="button" data-run-cmd="projects" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-secondary/40 text-secondary hover:bg-secondary/15 transition-colors">projects</button>
+            <button type="button" data-run-cmd="skills" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-accent/40 text-accent hover:bg-accent/15 transition-colors">skills</button>
+            <button type="button" data-run-cmd="experience" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-outline text-on-surface hover:border-primary/40 transition-colors">experience</button>
+            <button type="button" data-run-cmd="contact" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-success/40 text-success hover:bg-success/15 transition-colors">contact</button>
+          </div>
+        </div>`;
+
+          const neofetchCmd = `<div class="boot-line mt-3 text-label-md" style="animation-delay: 340ms;">
+          <span class="text-primary">alex_tamax@portfolio</span> <span class="text-secondary">~/projects</span> <span class="text-on-surface-muted">%</span> <span class="text-on-surface">neofetch</span>
+        </div>`;
+
+          const neofetchOut = `<div class="boot-line mt-1" style="animation-delay: 500ms;">${renderNeofetchBlock()}</div>`;
+
+          return [asciiLogo, welcome, neofetchCmd, neofetchOut];
+        }
+
+        function renderNeofetchBlock() {
+          return `<div class="flex flex-col sm:flex-row gap-gutter-lg items-start py-1 text-label-md">
+          <pre class="text-primary leading-tight shrink-0">  
+         ▄██▄         
+         ▀██▀         
+   ▄▄████████████▄▄   
+  ██▀            ▀██  
+  ██   ▀██  ██▀   ██  
+  ██              ██  
+  ██▄   ▀▀▀▀▀▀   ▄██  
+   ▀▀████████████▀▀   
+     ▄███▀  ▀███▄     
+    ▀▀▀▀      ▀▀▀▀
+    </pre>
+          <div class="flex flex-col gap-0.5 leading-snug pt-1">
+            <div><span class="text-primary font-semibold">alex_tamax</span><span class="text-on-surface-muted">@</span><span class="text-secondary font-semibold">portfolio</span></div>
+            <div class="text-on-surface-muted">──────────────────────────</div>
+            <div><span class="text-primary w-20 inline-block">OS</span><span class="text-on-surface-muted">:</span> <span class="text-on-surface">Ubuntu Linux x86_64</span></div>
+            <div><span class="text-primary w-20 inline-block">HOST</span><span class="text-on-surface-muted">:</span> <span class="text-on-surface">Developer Workstation</span></div>
+            <div><span class="text-primary w-20 inline-block">SHELL</span><span class="text-on-surface-muted">:</span> <span class="text-on-surface">zsh 5.9 (omarchy-cyber)</span></div>
+            <div><span class="text-primary w-20 inline-block">ROLE</span><span class="text-on-surface-muted">:</span> <span class="text-secondary">Full Stack Developer</span></div>
+            <div><span class="text-primary w-20 inline-block">STACK</span><span class="text-on-surface-muted">:</span> <span class="text-on-surface">Go, TypeScript, Next.js, Rust</span></div>
+            <div><span class="text-primary w-20 inline-block">STATUS</span><span class="text-on-surface-muted">:</span> <span class="text-success">Available for projects</span></div>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="w-3 h-3 rounded-xs bg-primary inline-block"></span>
+              <span class="w-3 h-3 rounded-xs bg-secondary inline-block"></span>
+              <span class="w-3 h-3 rounded-xs bg-accent inline-block"></span>
+              <span class="w-3 h-3 rounded-xs bg-success inline-block"></span>
+              <span class="w-3 h-3 rounded-xs bg-warning inline-block"></span>
+              <span class="w-3 h-3 rounded-xs bg-error inline-block"></span>
+            </div>
+          </div>
+        </div>`;
+        }
+
+        // =========================================================================
+        // 4. COMMAND INTERPRETER
+        // =========================================================================
+        function executeCommand(pane, rawCmd) {
+          const tab = getActiveTab();
+          const trimmed = rawCmd.trim();
+
+          // Echo prompt + command into history buffer
+          const branchTag = pane.branch
+            ? `─(<span class="text-secondary">${escapeHtml(pane.branch)}</span>)`
+            : "";
+          const promptEcho = `<div class="mt-2 leading-snug">
+          <div class="text-label-md"><span class="text-on-surface-muted">╭─[</span><span class="text-primary">alex_tamax</span><span class="text-on-surface-muted">@</span><span class="text-accent">portfolio</span><span class="text-on-surface-muted">]─[</span><span class="text-primary">${escapeHtml(pane.cwd)}</span><span class="text-on-surface-muted">]</span>${branchTag}</div>
+          <div class="text-body-md"><span class="text-on-surface-muted">╰─</span><span class="text-success">❯</span> <span class="text-on-surface">${escapeHtml(trimmed)}</span></div>
+        </div>`;
+          pane.lines.push(promptEcho);
+
+          if (!trimmed) return;
+
+          // Save to tab history
+          if (tab.history[tab.history.length - 1] !== trimmed) {
+            tab.history.push(trimmed);
+          }
+          pane.historyIndex = -1;
+
+          const parts = trimmed.split(/\s+/);
+          const cmd = parts[0].toLowerCase();
+          const arg1 = parts[1] ? parts[1].toLowerCase() : "";
+          const arg2 = parts[2] ? parts[2].toLowerCase() : "";
+
+          let out = "";
+
+          switch (cmd) {
+            case "help":
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+              <div class="text-primary font-semibold">Available Zsh Portfolio Commands:</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5 mt-1">
+                ${COMMANDS.map((c) => `<div><button type="button" data-run-cmd="${escapeHtml(c.name)}" class="text-primary hover:underline w-32 text-left">${escapeHtml(c.name)}</button><span class="text-on-surface-muted">${escapeHtml(c.desc)}</span></div>`).join("")}
+              </div>
+              <div class="text-on-surface-muted mt-1">Tips: Press <span class="text-primary">Tab</span> to autocomplete, <span class="text-secondary">→</span> to accept autosuggestion, <span class="text-accent">Ctrl+R</span> to search history.</div>
+            </div>`;
+              break;
+
+            case "whoami":
+              out = `<div class="text-primary text-body-md">Alexander Pertamax — Full Stack &amp; Systems Developer (uid=1000(alex_tamax) gid=1000(wheel) groups=1000(wheel),docker)</div>`;
+              break;
+
+            case "about":
+              out = `<div class="py-1 flex flex-col gap-1 text-body-md border-l-2 border-primary/50 pl-3">
+              <div class="text-primary font-semibold">Alexander Pertamax</div>
+              <p class="text-on-surface">I build resilient backend systems in Go &amp; Rust and high-craft interactive interfaces in TypeScript &amp; Next.js.</p>
+              <p class="text-on-surface-muted text-label-md">Obsessed with Arch Linux, keyboard-first workflows, sub-50ms APIs, and clean terminal aesthetics.</p>
+            </div>`;
+              break;
+
+            case "neofetch":
+              out = renderNeofetchBlock();
+              break;
+
+            case "skills":
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+              <div class="text-secondary font-semibold">Technical Stack Matrix:</div>
+              <div><span class="text-primary w-24 inline-block">Languages</span> : TypeScript, Go, Rust, Python, SQL</div>
+              <div><span class="text-primary w-24 inline-block">Frontend</span>  : Next.js, React, SolidJS, Tailwind CSS, WebGPU</div>
+              <div><span class="text-primary w-24 inline-block">Backend</span>   : gRPC, GraphQL, PostgreSQL, Redis, Kafka</div>
+              <div><span class="text-primary w-24 inline-block">Infra</span>     : Arch Linux, Docker, Kubernetes, Terraform, GitHub Actions</div>
+            </div>`;
+              break;
+
+            case "projects":
+              if (arg1 === "show" && arg2) {
+                const proj = PROJECTS[arg2];
+                if (proj) {
+                  selectedProject = arg2;
+                  expandedProjects.add(arg2);
+                  renderProjectTree();
+                  out = renderProjectDetail(proj);
+                } else {
+                  out = `<div class="text-error">projects: '${escapeHtml(arg2)}' not found. Run <span class="text-primary">projects list</span> to see available projects.</div>`;
+                }
+              } else {
+                out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+                <div class="text-primary font-semibold">~/projects (${Object.keys(PROJECTS).length} repositories)</div>
+                ${Object.values(PROJECTS)
+                  .map(
+                    (p) => `
+                  <div class="flex flex-wrap items-baseline gap-2">
+                    <button type="button" data-run-cmd="projects show ${p.name}" class="text-secondary font-semibold hover:text-primary hover:underline w-40 text-left">${p.name}/</button>
+                    <span class="text-success text-label-sm">[${p.status}]</span>
+                    <span class="text-on-surface-muted">${escapeHtml(p.tagline)}</span>
+                  </div>
+                `,
+                  )
+                  .join("")}
+                <div class="text-on-surface-muted mt-1">Run <span class="text-primary">projects show &lt;name&gt;</span> or click any project in the Explorer pane.</div>
+              </div>`;
+              }
+              break;
+
+            case "experience":
+              out = `<div class="py-1 flex flex-col gap-2 text-label-md">
+              <div class="text-primary font-semibold">Engineering Experience:</div>
+              <div class="border-l-2 border-secondary/60 pl-3">
+                <div class="text-on-surface font-semibold">Senior Full Stack Engineer <span class="text-secondary">@ Nexus Labs</span> <span class="text-on-surface-muted">(2024 – Present)</span></div>
+                <div class="text-on-surface-muted">Architected Go/gRPC ingestion pipeline and Next.js marketplace serving 14k+ datasets.</div>
+              </div>
+              <div class="border-l-2 border-outline pl-3">
+                <div class="text-on-surface font-semibold">Software Engineer <span class="text-primary">@ CloudForge</span> <span class="text-on-surface-muted">(2022 – 2024)</span></div>
+                <div class="text-on-surface-muted">Built real-time Kubernetes telemetry dashboards and CLI developer tooling in TypeScript.</div>
+              </div>
+            </div>`;
+              break;
+
+            case "education":
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+              <div class="text-primary font-semibold">Education &amp; Certifications:</div>
+              <div><span class="text-secondary">B.Sc. Computer Science</span> — Distributed Systems &amp; Compilers (2018 – 2022)</div>
+              <div class="text-on-surface-muted">CKA (Certified Kubernetes Administrator) · AWS Solutions Architect</div>
+            </div>`;
+              break;
+
+            case "contact":
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+              <div class="text-success font-semibold">● Available for select freelance &amp; full-time roles</div>
+              <div><span class="text-primary w-20 inline-block">Email</span>   : <span class="text-on-surface">alex_tamax@portfolio.dev</span></div>
+              <div><span class="text-primary w-20 inline-block">PGP</span>     : <span class="text-on-surface-muted">0x7F3A 91C2 E40B 881D</span></div>
+              <div><span class="text-primary w-20 inline-block">TZ</span>      : <span class="text-on-surface">Asia/Jakarta (UTC+7)</span></div>
+            </div>`;
+              break;
+
+            case "social":
+            case "github":
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+              <div class="text-secondary font-semibold">Profiles &amp; Links:</div>
+              <div><span class="text-primary w-20 inline-block">GitHub</span>  : <span class="text-on-surface">github.com/alex-tamax</span> <span class="text-success">(428 commits / 90d)</span></div>
+              <div><span class="text-primary w-20 inline-block">X</span>       : <span class="text-on-surface">@alex_tamax</span></div>
+              <div><span class="text-primary w-20 inline-block">LinkedIn</span>: <span class="text-on-surface">linkedin.com/in/alex-tamax</span></div>
+            </div>`;
+              break;
+
+            case "clear":
+              pane.lines = [];
+              return;
+
+            case "history":
+              out = `<div class="py-1 flex flex-col gap-0.5 text-label-md tabular-nums">
+              ${tab.history.map((h, i) => `<div><span class="text-on-surface-muted w-8 inline-block text-right pr-2">${i + 1}</span><span class="text-on-surface">${escapeHtml(h)}</span></div>`).join("")}
+            </div>`;
+              break;
+
+            case "pwd":
+              out = `<div class="text-primary text-body-md">/home/alex_tamax${pane.cwd.slice(1)}</div>`;
+              break;
+
+            case "ls": {
+              const entries = DIRS[pane.cwd] || [];
+              out = `<div class="flex flex-wrap gap-x-4 gap-y-1 py-1 text-label-md">
+              ${entries
+                .map((e) =>
+                  e.endsWith("/")
+                    ? `<span class="text-primary font-semibold">${escapeHtml(e)}</span>`
+                    : `<span class="text-on-surface">${escapeHtml(e)}</span>`,
+                )
+                .join("")}
+            </div>`;
+              break;
+            }
+
+            case "cd": {
+              const target = parts[1] || "~";
+              let nextCwd = pane.cwd;
+              if (target === "~" || target === "/home/alex_tamax") {
+                nextCwd = "~";
+              } else if (target === "..") {
+                if (pane.cwd.startsWith("~/projects/")) nextCwd = "~/projects";
+                else if (pane.cwd === "~/projects") nextCwd = "~";
+              } else if (target === "projects" || target === "~/projects") {
+                nextCwd = "~/projects";
+              } else {
+                const clean = target.replace(/\/$/, "");
+                if (PROJECTS[clean]) {
+                  nextCwd = `~/projects/${clean}`;
+                  selectedProject = clean;
+                  renderProjectTree();
+                } else {
+                  out = `<div class="text-error">cd: no such file or directory: ${escapeHtml(target)}</div>`;
+                  break;
+                }
+              }
+              pane.cwd = nextCwd;
+              pane.branch = nextCwd.startsWith("~/projects") ? "main" : "";
+              pane.title = `zsh · ${nextCwd}`;
+              break;
+            }
+
+            case "theme":
+              toggleScanlines();
+              out = `<div class="text-accent text-label-md">CRT scanline overlay: <span class="text-on-surface font-semibold">${scanlinesEnabled ? "ENABLED" : "DISABLED"}</span></div>`;
+              break;
+
+            case "split":
+              splitActivePane(
+                arg1 === "horizontal" || arg1 === "h"
+                  ? "horizontal"
+                  : "vertical",
+              );
+              out = `<div class="text-secondary text-label-md">Split pane created (${arg1 === "horizontal" || arg1 === "h" ? "horizontal" : "vertical"}).</div>`;
+              break;
+
+            case "unsplit":
+            case "exit":
+              if (tab.panes.length > 1) {
+                closePane(pane.id);
+                return;
+              } else if (state.tabs.length > 1 && cmd === "exit") {
+                closeTab(tab.id);
+                return;
+              } else {
+                out = `<div class="text-warning text-label-md">Cannot close the last remaining session.</div>`;
+              }
+              break;
+
+            case "newtab":
+              createTab();
+              renderAll();
+              return;
+
+            default: {
+              // Unknown command with Levenshtein suggestion
+              let best = null;
+              let bestDist = Infinity;
+              COMMANDS.forEach((c) => {
+                const base = c.name.split(" ")[0];
+                const d = levenshtein(cmd, base);
+                if (d < bestDist) {
+                  bestDist = d;
+                  best = base;
+                }
+              });
+              const suggestion =
+                best && bestDist <= 3
+                  ? `<div class="mt-1 text-on-surface-muted">Did you mean <button type="button" data-run-cmd="${escapeHtml(best)}" class="text-primary underline hover:text-secondary">'${escapeHtml(best)}'</button>?</div>`
+                  : "";
+              out = `<div class="py-1 text-label-md">
+              <div class="text-error">zsh: command not found: ${escapeHtml(cmd)}</div>
+              ${suggestion}
+            </div>`;
+            }
+          }
+
+          if (out) pane.lines.push(out);
+        }
+
+        function renderProjectDetail(proj) {
+          return `<div class="my-1 p-gutter-md bg-surface-container border border-secondary/40 rounded-sm flex flex-col gap-1.5 text-label-md">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-primary font-semibold text-title-sm">${escapeHtml(proj.title)}</span>
+            <span class="px-1.5 py-0.5 rounded-xs bg-success/15 text-success border border-success/30 text-label-sm">${escapeHtml(proj.status)} · ${proj.year}</span>
+          </div>
+          <div class="text-on-surface">${escapeHtml(proj.description)}</div>
+          <div class="flex flex-wrap gap-1.5 mt-0.5">
+            ${proj.stack.map((s) => `<span class="px-1.5 py-0.5 rounded-xs bg-surface border border-outline text-secondary text-label-sm">${escapeHtml(s)}</span>`).join("")}
+          </div>
+          <div class="text-on-surface-muted text-label-sm mt-0.5">Metrics: <span class="text-accent">${escapeHtml(proj.metrics)}</span></div>
+        </div>`;
+        }
+
+        // =========================================================================
+        // 5. RENDERING: TABS, PANES, EXPLORER, GITHUB GRID, STATUS BAR
+        // =========================================================================
+        function renderTabs() {
+          const tabBar = document.getElementById("tab-bar");
+          tabBar.innerHTML = state.tabs
+            .map((tab) => {
+              const isActive = tab.id === state.activeTabId;
+              return `<div
+            role="tab"
+            aria-selected="${isActive}"
+            data-tab-id="${tab.id}"
+            class="group inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs cursor-pointer shrink-0 transition-colors duration-state-change ${
+              isActive
+                ? "bg-surface border-b-2 border-primary text-on-surface"
+                : "bg-transparent text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high"
+            }"
+          >
+            <span class="w-1.5 h-1.5 rounded-full ${isActive ? "bg-success" : "bg-on-surface-muted/50"}" aria-hidden="true"></span>
+            <span class="tab-title font-label text-label-md whitespace-nowrap" title="Double-click to rename">${escapeHtml(tab.title)}</span>
+            ${state.tabs.length > 1 ? `<button type="button" data-close-tab="${tab.id}" aria-label="Close tab" class="ml-1 text-on-surface-muted hover:text-error opacity-70 group-hover:opacity-100 text-[13px] leading-none">×</button>` : ""}
+          </div>`;
+            })
+            .join("");
+        }
+
+        function renderPanes() {
+          const tab = getActiveTab();
+          const container = document.getElementById("terminal-panes-container");
+          container.className = `flex-1 min-h-0 flex ${tab.splitDir === "vertical" ? "flex-row" : "flex-col"} gap-gutter-xs`;
+
+          container.innerHTML = tab.panes
+            .map((pane, idx) => {
+              const isActive = pane.id === tab.activePaneId;
+              const suggestion = getAutosuggestion(pane.input);
+              const branchHtml = pane.branch
+                ? `─(<span class="text-secondary">${escapeHtml(pane.branch)}</span>)`
+                : "";
+
+              return `<div
+            data-pane-id="${pane.id}"
+            class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border rounded-sm overflow-hidden transition-colors duration-pane-transition ${
+              isActive ? "pane-active" : "pane-inactive"
+            }"
+          >
+            <!-- Pane Header -->
+            <div class="flex items-center justify-between px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full ${isActive ? "bg-primary" : "bg-on-surface-muted/40"}" aria-hidden="true"></span>
+                <span class="font-label text-label-sm ${isActive ? "text-primary font-semibold" : "text-on-surface-muted"} truncate">tty${idx + 1} · ${escapeHtml(pane.title)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${tab.panes.length > 1 ? `<button type="button" data-close-pane="${pane.id}" title="Close pane" aria-label="Close pane" class="px-1 text-label-sm text-on-surface-muted hover:text-error">×</button>` : ""}
+              </div>
+            </div>
+
+            <!-- Scrollable Terminal Buffer -->
+            <div class="pane-scroll flex-1 min-h-0 overflow-y-auto term-scroll p-gutter-md flex flex-col gap-1 select-text">
+              ${pane.lines.join("")}
+
+              <!-- Reverse Search Bar (Ctrl+R) -->
+              ${
+                pane.searchMode
+                  ? `
+                <div class="mt-2 px-2 py-1 bg-surface-container-high border border-secondary/50 rounded-xs text-label-md flex items-center gap-2">
+                  <span class="text-secondary">(bck-i-search)</span>
+                  <span class="text-primary">\`${escapeHtml(pane.searchQuery)}\`:</span>
+                  <span class="text-on-surface">${escapeHtml(findHistoryMatch(tab, pane.searchQuery) || "")}</span>
+                  <span class="text-on-surface-muted text-label-sm ml-auto">Enter to run · Esc to cancel</span>
+                </div>
+              `
+                  : ""
+              }
+
+              <!-- Active Zsh Prompt -->
+              <div class="relative mt-2">
+                <div class="text-label-md leading-snug"><span class="text-on-surface-muted">╭─[</span><span class="text-primary">alex_tamax</span><span class="text-on-surface-muted">@</span><span class="text-accent">portfolio</span><span class="text-on-surface-muted">]─[</span><span class="text-primary">${escapeHtml(pane.cwd)}</span><span class="text-on-surface-muted">]</span>${branchHtml}</div>
+                <div class="flex items-center text-body-md leading-snug mt-0.5">
+                  <span class="text-on-surface-muted shrink-0">╰─</span><span class="text-success shrink-0 mr-2">❯</span>
+                  <div class="relative flex-1 min-w-0 flex items-center">
+                    <!-- Ghost Autosuggestion Layer -->
+                    <div class="pointer-events-none whitespace-pre font-body text-body-md flex items-center" aria-hidden="true">
+                      <span class="invisible">${escapeHtml(pane.input)}</span><span class="text-on-surface-muted/60">${escapeHtml(suggestion)}</span>
+                    </div>
+                    <!-- Actual Input -->
+                    <input
+                      type="text"
+                      data-pane-input="${pane.id}"
+                      value="${escapeHtml(pane.input)}"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      aria-label="Zsh command input"
+                      class="absolute inset-0 w-full bg-transparent border-0 p-0 m-0 text-on-surface font-body text-body-md focus:ring-0 focus:outline-none caret-primary"
+                    />
+                  </div>
+                  ${isActive && !pane.input ? '<span class="w-2 h-4 bg-primary/90 cursor-blink shrink-0 ml-0.5" aria-hidden="true"></span>' : ""}
+                </div>
+
+                <!-- Tab Completion Dropdown -->
+                ${
+                  pane.completions.length > 0
+                    ? `
+                  <ul role="menu" class="animate-dropdown mt-1.5 w-80 max-w-full bg-surface-container-high/95 backdrop-blur-md border border-secondary/50 rounded-sm py-1 shadow-xl z-30">
+                    ${pane.completions
+                      .map(
+                        (item, cIdx) => `
+                      <li
+                        role="menuitem"
+                        data-completion-idx="${cIdx}"
+                        class="flex items-center justify-between px-3 py-1 cursor-pointer text-label-md ${
+                          cIdx === pane.completionIndex
+                            ? "bg-primary/20 border-l-2 border-primary text-primary"
+                            : "text-on-surface hover:bg-surface-container"
+                        }"
+                      >
+                        <span class="font-semibold">${escapeHtml(item.name)}</span>
+                        <span class="text-label-sm ${cIdx === pane.completionIndex ? "text-on-surface" : "text-on-surface-muted"} truncate ml-2">${escapeHtml(item.desc)}</span>
+                      </li>
+                    `,
+                      )
+                      .join("")}
+                  </ul>
+                `
+                    : ""
+                }
+              </div>
+            </div>
+          </div>`;
+            })
+            .join("");
+
+          // Scroll each pane to bottom & focus active input
+          container.querySelectorAll(".pane-scroll").forEach((el) => {
+            el.scrollTop = el.scrollHeight;
+          });
+          const activeInput = container.querySelector(
+            `input[data-pane-input="${tab.activePaneId}"]`,
+          );
+          if (activeInput) {
+            activeInput.focus();
+            const len = activeInput.value.length;
+            activeInput.setSelectionRange(len, len);
+          }
+        }
+
+        function renderProjectTree() {
+          const treeEl = document.getElementById("project-tree");
+          const names = Object.keys(PROJECTS);
+          treeEl.innerHTML = `
+          <div class="text-primary font-semibold mb-1">~/projects</div>
+          <div class="flex flex-col gap-0.5">
+            ${names
+              .map((name, i) => {
+                const isLast = i === names.length - 1;
+                const branch = isLast ? "└──" : "├──";
+                const pipe = isLast ? "&nbsp;&nbsp;&nbsp;" : "│&nbsp;&nbsp;";
+                const isSelected = selectedProject === name;
+                const isExpanded = expandedProjects.has(name);
+                const proj = PROJECTS[name];
+                return `
+                <div>
+                  <button
+                    type="button"
+                    data-tree-project="${name}"
+                    class="w-full text-left flex items-center gap-1.5 py-0.5 px-1 rounded-xs transition-colors duration-state-change ${
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "text-on-surface hover:bg-surface"
+                    }"
+                  >
+                    <span class="text-on-surface-muted">${branch}</span>
+                    <span class="font-semibold">${name}/</span>
+                    <span class="ml-auto text-label-sm text-on-surface-muted">${proj.year}</span>
+                  </button>
+                  ${
+                    isExpanded
+                      ? `
+                    <div class="flex flex-col gap-0.5 text-label-sm text-on-surface-muted pl-1">
+                      ${proj.files
+                        .map(
+                          (f, fi) => `
+                        <div class="flex items-center gap-1.5 py-0.5">
+                          <span>${pipe} ${fi === proj.files.length - 1 ? "└──" : "├──"}</span>
+                          <span class="text-on-surface/80">${escapeHtml(f)}</span>
+                        </div>
+                      `,
+                        )
+                        .join("")}
+                    </div>
+                  `
+                      : ""
+                  }
+                </div>
+              `;
+              })
+              .join("")}
+          </div>
+        `;
+        }
+
+        function renderGithubGrid() {
+          const grid = document.getElementById("github-grid");
+          const levels = [
+            "bg-surface border border-outline/60",
+            "bg-primary/25",
+            "bg-primary/50",
+            "bg-secondary/75",
+            "bg-primary",
+          ];
+          // Deterministic realistic commit pattern (42 cells = 14 cols x 3 rows)
+          const pattern = [
+            1, 2, 0, 3, 4, 2, 1, 0, 2, 3, 4, 1, 2, 3, 2, 4, 3, 1, 2, 4, 3, 2, 1,
+            4, 2, 3, 4, 2, 0, 1, 2, 4, 3, 1, 2, 3, 4, 2, 1, 0, 3, 4,
+          ];
+          grid.innerHTML = pattern
+            .map((lvl) => `<div class="h-2.5 rounded-xs ${levels[lvl]}"></div>`)
+            .join("");
+        }
+
+        function updateStatusBar() {
+          const tab = getActiveTab();
+          const pane = getActivePane();
+          const paneIdx = tab.panes.findIndex((p) => p.id === pane.id) + 1;
+          document.getElementById("status-tab").textContent = `tab: ${tab.num}`;
+          document.getElementById("status-pane").textContent =
+            `pane: ${paneIdx}`;
+          document.getElementById("status-cwd").textContent = pane.cwd;
+        }
+
+        function renderAll() {
+          renderTabs();
+          renderPanes();
+          renderProjectTree();
+          updateStatusBar();
+        }
+
+        // =========================================================================
+        // 6. AUTOSUGGESTION, COMPLETION & HISTORY HELPERS
+        // =========================================================================
+        function getAutosuggestion(input) {
+          if (!input) return "";
+          const lower = input.toLowerCase();
+          const match = COMMANDS.find(
+            (c) => c.name.startsWith(lower) && c.name !== lower,
+          );
+          return match ? match.name.slice(input.length) : "";
+        }
+
+        function getCompletions(input) {
+          const lower = input.trim().toLowerCase();
+          if (!lower) return COMMANDS.slice(0, 6);
+          return COMMANDS.filter((c) => c.name.startsWith(lower)).slice(0, 7);
+        }
+
+        function findHistoryMatch(tab, query) {
+          if (!query) return tab.history[tab.history.length - 1] || "";
+          for (let i = tab.history.length - 1; i >= 0; i--) {
+            if (tab.history[i].toLowerCase().includes(query.toLowerCase())) {
+              return tab.history[i];
+            }
+          }
+          return "";
+        }
+
+        function splitActivePane(dir) {
+          const tab = getActiveTab();
+          if (tab.panes.length >= 3) return;
+          tab.splitDir = dir;
+          const newPane = createPane(getActivePane().cwd, false);
+          tab.panes.push(newPane);
+          tab.activePaneId = newPane.id;
+          renderAll();
+        }
+
+        function closePane(paneId) {
+          const tab = getActiveTab();
+          if (tab.panes.length <= 1) return;
+          tab.panes = tab.panes.filter((p) => p.id !== paneId);
+          tab.activePaneId = tab.panes[tab.panes.length - 1].id;
+          renderAll();
+        }
+
+        function closeTab(tabId) {
+          if (state.tabs.length <= 1) return;
+          const idx = state.tabs.findIndex((t) => t.id === tabId);
+          state.tabs = state.tabs.filter((t) => t.id !== tabId);
+          if (state.activeTabId === tabId) {
+            state.activeTabId = state.tabs[Math.max(0, idx - 1)].id;
+          }
+          renderAll();
+        }
+
+        function toggleScanlines() {
+          scanlinesEnabled = !scanlinesEnabled;
+          document
+            .getElementById("scanline-overlay")
+            .classList.toggle("hidden", !scanlinesEnabled);
+        }
+
+        // =========================================================================
+        // 7. EVENT LISTENERS (KEYBOARD, CLICK, RESIZE SPLITTERS)
+        // =========================================================================
+        const panesContainer = document.getElementById(
+          "terminal-panes-container",
+        );
+
+        panesContainer.addEventListener("input", (e) => {
+          const inputEl = e.target.closest("input[data-pane-input]");
+          if (!inputEl) return;
+          const pane = getActivePane();
+          if (pane.id !== inputEl.dataset.paneInput) return;
+          pane.input = inputEl.value;
+          pane.completions = [];
+          pane.completionIndex = -1;
+          // Update ghost suggestion without full DOM rebuild so typing stays silky smooth
+          const wrapper = inputEl.parentElement;
+          const ghost = wrapper.querySelector('div[aria-hidden="true"]');
+          if (ghost) {
+            const sug = getAutosuggestion(pane.input);
+            ghost.innerHTML = `<span class="invisible">${escapeHtml(pane.input)}</span><span class="text-on-surface-muted/60">${escapeHtml(sug)}</span>`;
+          }
+        });
+
+        panesContainer.addEventListener("keydown", (e) => {
+          const inputEl = e.target.closest("input[data-pane-input]");
+          if (!inputEl) return;
+          const tab = getActiveTab();
+          const pane = getActivePane();
+
+          // Ctrl+R: Reverse history search
+          if (e.ctrlKey && e.key.toLowerCase() === "r") {
+            e.preventDefault();
+            pane.searchMode = !pane.searchMode;
+            pane.searchQuery = "";
+            renderPanes();
+            return;
+          }
+
+          if (pane.searchMode) {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              pane.searchMode = false;
+              renderPanes();
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              const match = findHistoryMatch(tab, pane.searchQuery);
+              pane.searchMode = false;
+              if (match) {
+                pane.input = match;
+                executeCommand(pane, match);
+                pane.input = "";
+              }
+              renderAll();
+            } else if (e.key === "Backspace") {
+              e.preventDefault();
+              pane.searchQuery = pane.searchQuery.slice(0, -1);
+              renderPanes();
+            } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+              e.preventDefault();
+              pane.searchQuery += e.key;
+              renderPanes();
+            }
+            return;
+          }
+
+          // Tab: Autocomplete dropdown
+          if (e.key === "Tab") {
+            e.preventDefault();
+            if (pane.completions.length === 0) {
+              pane.completions = getCompletions(pane.input);
+              pane.completionIndex = pane.completions.length > 0 ? 0 : -1;
+            } else {
+              pane.completionIndex =
+                (pane.completionIndex + 1) % pane.completions.length;
+            }
+            if (pane.completionIndex >= 0) {
+              pane.input = pane.completions[pane.completionIndex].name;
+            }
+            renderPanes();
+            return;
+          }
+
+          // Escape: Dismiss completion list
+          if (e.key === "Escape" && pane.completions.length > 0) {
+            e.preventDefault();
+            pane.completions = [];
+            pane.completionIndex = -1;
+            renderPanes();
+            return;
+          }
+
+          // ArrowRight / End: Accept inline autosuggestion
+          if (
+            (e.key === "ArrowRight" || e.key === "End") &&
+            inputEl.selectionStart === pane.input.length
+          ) {
+            const sug = getAutosuggestion(pane.input);
+            if (sug) {
+              e.preventDefault();
+              pane.input += sug;
+              renderPanes();
+              return;
+            }
+          }
+
+          // ArrowUp / ArrowDown: Cycle completions or command history
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (pane.completions.length > 0) {
+              pane.completionIndex =
+                (pane.completionIndex - 1 + pane.completions.length) %
+                pane.completions.length;
+              pane.input = pane.completions[pane.completionIndex].name;
+            } else if (tab.history.length > 0) {
+              if (pane.historyIndex === -1)
+                pane.historyIndex = tab.history.length - 1;
+              else if (pane.historyIndex > 0) pane.historyIndex--;
+              pane.input = tab.history[pane.historyIndex];
+            }
+            renderPanes();
+            return;
+          }
+
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (pane.completions.length > 0) {
+              pane.completionIndex =
+                (pane.completionIndex + 1) % pane.completions.length;
+              pane.input = pane.completions[pane.completionIndex].name;
+            } else if (pane.historyIndex !== -1) {
+              if (pane.historyIndex < tab.history.length - 1) {
+                pane.historyIndex++;
+                pane.input = tab.history[pane.historyIndex];
+              } else {
+                pane.historyIndex = -1;
+                pane.input = "";
+              }
+            }
+            renderPanes();
+            return;
+          }
+
+          // Enter: Execute command
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const cmdToRun = pane.input;
+            pane.input = "";
+            pane.completions = [];
+            pane.completionIndex = -1;
+            executeCommand(pane, cmdToRun);
+            renderAll();
+          }
+        });
+
+        // Click inside panes (activate pane, run quick-command buttons, click completion)
+        panesContainer.addEventListener("click", (e) => {
+          const compItem = e.target.closest("li[data-completion-idx]");
+          if (compItem) {
+            const pane = getActivePane();
+            const idx = Number(compItem.dataset.completionIdx);
+            if (pane.completions[idx]) {
+              const cmd = pane.completions[idx].name;
+              pane.input = "";
+              pane.completions = [];
+              pane.completionIndex = -1;
+              executeCommand(pane, cmd);
+              renderAll();
+            }
+            return;
+          }
+
+          const runBtn = e.target.closest("[data-run-cmd]");
+          if (runBtn) {
+            const pane = getActivePane();
+            executeCommand(pane, runBtn.dataset.runCmd);
+            renderAll();
+            return;
+          }
+
+          const closeBtn = e.target.closest("[data-close-pane]");
+          if (closeBtn) {
+            closePane(closeBtn.dataset.closePane);
+            return;
+          }
+
+          const paneEl = e.target.closest("[data-pane-id]");
+          if (paneEl) {
+            const tab = getActiveTab();
+            if (tab.activePaneId !== paneEl.dataset.paneId) {
+              tab.activePaneId = paneEl.dataset.paneId;
+              renderPanes();
+              updateStatusBar();
+            } else {
+              const inp = paneEl.querySelector("input[data-pane-input]");
+              if (inp && document.activeElement !== inp) inp.focus();
+            }
+          }
+        });
+
+        // Tab bar interactions
+        const tabBar = document.getElementById("tab-bar");
+        tabBar.addEventListener("click", (e) => {
+          const closeBtn = e.target.closest("[data-close-tab]");
+          if (closeBtn) {
+            e.stopPropagation();
+            closeTab(closeBtn.dataset.closeTab);
+            return;
+          }
+          const tabEl = e.target.closest("[data-tab-id]");
+          if (tabEl) {
+            state.activeTabId = tabEl.dataset.tabId;
+            renderAll();
+          }
+        });
+
+        tabBar.addEventListener("dblclick", (e) => {
+          const tabEl = e.target.closest("[data-tab-id]");
+          if (!tabEl) return;
+          const tab = state.tabs.find((t) => t.id === tabEl.dataset.tabId);
+          if (!tab) return;
+          const newName = prompt("Rename terminal tab:", tab.title);
+          if (newName && newName.trim()) {
+            tab.title = newName.trim().slice(0, 20);
+            renderTabs();
+          }
+        });
+
+        // Project Explorer interactions
+        document
+          .getElementById("project-tree")
+          .addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-tree-project]");
+            if (!btn) return;
+            const name = btn.dataset.treeProject;
+            selectedProject = name;
+            if (expandedProjects.has(name)) expandedProjects.delete(name);
+            else expandedProjects.add(name);
+            executeCommand(getActivePane(), `projects show ${name}`);
+            renderAll();
+          });
+
+        // Top bar buttons
+        document.getElementById("btn-new-tab").addEventListener("click", () => {
+          createTab();
+          renderAll();
+        });
+        document
+          .getElementById("btn-split-v")
+          .addEventListener("click", () => splitActivePane("vertical"));
+        document
+          .getElementById("btn-split-h")
+          .addEventListener("click", () => splitActivePane("horizontal"));
+        document
+          .getElementById("btn-theme-toggle")
+          .addEventListener("click", toggleScanlines);
+        document.getElementById("win-min").addEventListener("click", () => {
+          document
+            .getElementById("right-pane-group")
+            .classList.toggle("md:hidden");
+        });
+        document.getElementById("win-close").addEventListener("click", () => {
+          const pane = getActivePane();
+          pane.lines = getInitialBootLines();
+          renderPanes();
+        });
+
+        // Mobile view toggles
+        document
+          .getElementById("btn-mobile-term")
+          .addEventListener("click", () => {
+            document
+              .getElementById("left-pane-group")
+              .classList.remove("hidden");
+            document.getElementById("right-pane-group").classList.add("hidden");
+            document
+              .getElementById("right-pane-group")
+              .classList.remove("flex");
+          });
+        document
+          .getElementById("btn-mobile-info")
+          .addEventListener("click", () => {
+            document.getElementById("left-pane-group").classList.add("hidden");
+            document
+              .getElementById("right-pane-group")
+              .classList.remove("hidden");
+            document.getElementById("right-pane-group").classList.add("flex");
+          });
+
+        // Global Keyboard Shortcuts
+        document.addEventListener("keydown", (e) => {
+          if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "O") {
+            e.preventDefault();
+            createTab();
+            renderAll();
+          } else if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "K") {
+            e.preventDefault();
+            closeTab(state.activeTabId);
+          } else if (e.ctrlKey && e.key === "Tab") {
+            e.preventDefault();
+            const idx = state.tabs.findIndex((t) => t.id === state.activeTabId);
+            state.activeTabId = state.tabs[(idx + 1) % state.tabs.length].id;
+            renderAll();
+          } else if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "D") {
+            e.preventDefault();
+            splitActivePane("vertical");
+          } else if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "E") {
+            e.preventDefault();
+            splitActivePane("horizontal");
+          } else if (
+            e.ctrlKey &&
+            e.shiftKey &&
+            (e.key === "ArrowRight" ||
+              e.key === "ArrowDown" ||
+              e.key === "ArrowLeft" ||
+              e.key === "ArrowUp")
+          ) {
+            e.preventDefault();
+            const tab = getActiveTab();
+            const idx = tab.panes.findIndex((p) => p.id === tab.activePaneId);
+            const delta =
+              e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+            tab.activePaneId =
+              tab.panes[(idx + delta + tab.panes.length) % tab.panes.length].id;
+            renderPanes();
+            updateStatusBar();
+          }
+        });
+
+        // Draggable Splitters
+        function setupVerticalSplitter() {
+          const splitter = document.getElementById("main-v-splitter");
+          const leftPane = document.getElementById("left-pane-group");
+          const workspace = document.getElementById("workspace");
+          let dragging = false;
+
+          splitter.addEventListener("mousedown", () => {
+            dragging = true;
+            splitter.classList.add("dragging");
+            document.body.style.cursor = "col-resize";
+          });
+          window.addEventListener("mousemove", (e) => {
+            if (!dragging) return;
+            const rect = workspace.getBoundingClientRect();
+            const pct = Math.min(
+              80,
+              Math.max(35, ((e.clientX - rect.left) / rect.width) * 100),
+            );
+            leftPane.style.width = `${pct.toFixed(1)}%`;
+          });
+          window.addEventListener("mouseup", () => {
+            if (!dragging) return;
+            dragging = false;
+            splitter.classList.remove("dragging");
+            document.body.style.cursor = "";
+          });
+        }
+
+        function setupHorizontalSplitter() {
+          const splitter = document.getElementById("right-h-splitter");
+          const topPane = document.getElementById("sysinfo-pane");
+          const rightGroup = document.getElementById("right-pane-group");
+          let dragging = false;
+
+          splitter.addEventListener("mousedown", () => {
+            dragging = true;
+            splitter.classList.add("dragging");
+            document.body.style.cursor = "row-resize";
+          });
+          window.addEventListener("mousemove", (e) => {
+            if (!dragging) return;
+            const rect = rightGroup.getBoundingClientRect();
+            const pct = Math.min(
+              75,
+              Math.max(25, ((e.clientY - rect.top) / rect.height) * 100),
+            );
+            topPane.style.height = `${pct.toFixed(1)}%`;
+          });
+          window.addEventListener("mouseup", () => {
+            if (!dragging) return;
+            dragging = false;
+            splitter.classList.remove("dragging");
+            document.body.style.cursor = "";
+          });
+        }
+
+        // Live Clock
+        function updateClock() {
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          document.getElementById("top-clock").textContent =
+            `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        }
+
+        // Boot
+        createTab("1: zsh ~");
+        renderGithubGrid();
+        renderAll();
+        setupVerticalSplitter();
+        setupHorizontalSplitter();
+        updateClock();
+        setInterval(updateClock, 1000);
+      })();
+    </script>
+  </body>
+</html>
