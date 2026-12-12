@@ -982,33 +982,19 @@
         // 1. PORTFOLIO DATA & COMMAND REGISTRY
         // =========================================================================
         const PROJECTS = {
-          "data-marketplace": {
-            name: "data-marketplace",
-            title: "Nexus Data Marketplace",
+          "wowo-cs": {
+            name: "wowo-cs",
+            title: "Wowo CS",
             tagline:
-              "Decentralized dataset exchange with zero-knowledge verification",
-            stack: ["Go", "TypeScript", "Next.js", "PostgreSQL", "gRPC"],
-            status: "Production",
+              "AI customer support platform with real-time knowledge graph search",
+            stack: ["TypeScript", "React", "Golang", "Postgres"],
+            status: "Live",
             year: "2026",
-            files: ["project.info", "README.md"],
-            metrics: "14k+ datasets indexed · <45ms query latency",
+            files: ["README.md"],
+            metrics: null,
             preview: null,
             description:
-              "High-throughput marketplace enabling researchers and ML teams to license verifiable datasets with automated schema validation and streaming parquet previews.",
-          },
-          "home-studio-ai": {
-            name: "home-studio-ai",
-            title: "Home Studio AI",
-            tagline:
-              "Local-first spatial interior redesign & lighting simulator",
-            stack: ["TypeScript", "React", "Python", "FastAPI", "WebGPU"],
-            status: "Active",
-            year: "2025",
-            files: ["project.info", "README.md"],
-            metrics: "2.4k GitHub stars · 60fps viewport preview",
-            preview: null,
-            description:
-              "Privacy-preserving interior design studio running diffusion depth-conditioning pipelines locally with real-time material and cyberpunk/minimalist lighting presets.",
+              "Wowo CS is a cutting-edge customer support platform that leverages AI and real-time knowledge graph search to provide efficient and accurate responses to customer inquiries. It integrates seamlessly with existing support systems and enhances the overall customer experience.",
           },
           "wowo-docs": {
             name: "wowo-docs",
@@ -1017,12 +1003,26 @@
               "Keyboard-driven technical documentation engine for engineering teams",
             stack: ["Next.js", "MDX", "Tailwind", "Rust (WASM)", "Algolia"],
             status: "Open Source",
-            year: "2025",
-            files: ["project.info", "README.md"],
+            year: "2026",
+            files: ["README.md"],
             metrics: "0.8ms client-side fuzzy search · 100 Lighthouse",
-            preview: null,
+            preview: "https://www.npmjs.com/package/wowo-docs",
             description:
               "Compile-time MDX documentation generator featuring a Rust/WASM search index, interactive API playgrounds, and Vim-style navigation.",
+          },
+          actient: {
+            name: "actient",
+            title: "Actient",
+            tagline:
+              "Connect and run your functions with your favorite AI easier.",
+            stack: ["TypeScript"],
+            status: "Open Source",
+            year: "2025",
+            files: ["README.md"],
+            metrics: "Lightweight · 100% TypeScript · 100+ Downloads",
+            preview: "https://www.npmjs.com/package/actient",
+            description:
+              "Actient is a lightweight TypeScript library that allows developers to easily connect and run their functions with popular AI models, enabling seamless integration of AI capabilities into applications.",
           },
           "dev-new-tab": {
             name: "dev-new-tab",
@@ -1032,8 +1032,8 @@
             stack: ["TypeScript", "SolidJS", "IndexedDB", "CSS Grid"],
             status: "Released",
             year: "2024",
-            files: ["project.info", "README.md"],
-            metrics: "18k+ active users · 12KB gzipped",
+            files: ["README.md"],
+            metrics: "10+ users · 12KB gzipped",
             preview: null,
             description:
               "Zero-bloat browser new-tab replacement with custom bang shortcuts, GitHub PR queue, and local Pomodoro daemon.",
@@ -1045,9 +1045,9 @@
             stack: ["HTML5", "Tailwind CSS", "Vanilla JS", "JetBrains Mono"],
             status: "Live",
             year: "2026",
-            files: ["project.info", "README.md"],
+            files: ["README.md"],
             metrics: "100vh/100vw locked · Full Zsh simulator",
-            preview: null,
+            preview: "https://andriaja.vercel.app",
             description:
               "This environment: a multi-tab, split-pane Zsh simulator with inline autosuggestions, Tab completion, Ctrl+R history search, and draggable layouts.",
           },
@@ -1099,8 +1099,8 @@
         let tabCounter = 1;
         let paneCounter = 1;
         let scanlinesEnabled = true;
-        let selectedProject = "data-marketplace";
-        let expandedProjects = new Set(["data-marketplace"]);
+        let selectedProject = "wowo-cs";
+        let expandedProjects = new Set(["wowo-cs"]);
 
         const state = {
           tabs: [],
@@ -1139,8 +1139,11 @@
             id: "tab-" + num,
             num,
             title: title || `${num}: zsh ~`,
-            splitDir: "vertical", // 'vertical' (side-by-side) or 'horizontal' (stacked)
             panes: [firstPane],
+            // Nested split tree: leaves point at panes, branches hold a direction
+            // and two children. Splitting only rewrites the active pane's leaf,
+            // so earlier splits keep their layout.
+            layout: { type: "leaf", paneId: firstPane.id },
             activePaneId: firstPane.id,
             history: ["neofetch", "projects list", "skills"],
           };
@@ -1555,20 +1558,41 @@
             .join("");
         }
 
-        function renderPanes() {
-          const tab = getActiveTab();
-          const container = document.getElementById("terminal-panes-container");
-          container.className = `flex-1 min-h-0 flex ${tab.splitDir === "vertical" ? "flex-row" : "flex-col"} gap-gutter-xs`;
+        // --- Nested split-layout helpers ---
+        function findLeafNode(node, paneId) {
+          if (!node) return null;
+          if (node.type === "leaf") {
+            return node.paneId === paneId ? node : null;
+          }
+          for (const child of node.children) {
+            const found = findLeafNode(child, paneId);
+            if (found) return found;
+          }
+          return null;
+        }
 
-          container.innerHTML = tab.panes
-            .map((pane, idx) => {
-              const isActive = pane.id === tab.activePaneId;
-              const suggestion = getAutosuggestion(pane.input);
-              const branchHtml = pane.branch
-                ? `─(<span class="text-secondary">${escapeHtml(pane.branch)}</span>)`
-                : "";
+        function removePaneFromLayout(node, paneId) {
+          if (!node || node.type === "leaf") return node;
+          const children = node.children
+            .map((child) => removePaneFromLayout(child, paneId))
+            .filter(
+              (child) =>
+                child && !(child.type === "leaf" && child.paneId === paneId),
+            );
+          if (children.length === 0) return null;
+          if (children.length === 1) return children[0];
+          return { ...node, children };
+        }
 
-              return `<div
+        function renderPaneMarkup(pane, tab) {
+          const idx = tab.panes.findIndex((p) => p.id === pane.id);
+          const isActive = pane.id === tab.activePaneId;
+          const suggestion = getAutosuggestion(pane.input);
+          const branchHtml = pane.branch
+            ? `─(<span class="text-secondary">${escapeHtml(pane.branch)}</span>)`
+            : "";
+
+          return `<div
             data-pane-id="${pane.id}"
             class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border rounded-sm overflow-hidden transition-colors duration-pane-transition ${
               isActive ? "pane-active" : "pane-inactive"
@@ -1658,8 +1682,25 @@
               </div>
             </div>
           </div>`;
-            })
-            .join("");
+        }
+
+        function buildLayoutHtml(node, tab) {
+          if (!node) return "";
+          if (node.type === "leaf") {
+            const pane = tab.panes.find((p) => p.id === node.paneId);
+            return pane ? renderPaneMarkup(pane, tab) : "";
+          }
+          const dirClass = node.dir === "vertical" ? "flex-row" : "flex-col";
+          return `<div class="flex-1 min-w-0 min-h-0 flex ${dirClass} gap-gutter-xs">${node.children
+            .map((child) => buildLayoutHtml(child, tab))
+            .join("")}</div>`;
+        }
+
+        function renderPanes() {
+          const tab = getActiveTab();
+          const container = document.getElementById("terminal-panes-container");
+          container.className = "flex-1 min-h-0 flex gap-gutter-xs";
+          container.innerHTML = buildLayoutHtml(tab.layout, tab);
 
           // Scroll each pane to bottom & focus active input
           container.querySelectorAll(".pane-scroll").forEach((el) => {
@@ -1797,8 +1838,30 @@
         function splitActivePane(dir) {
           const tab = getActiveTab();
           if (tab.panes.length >= 3) return;
-          tab.splitDir = dir;
-          const newPane = createPane(getActivePane().cwd, false);
+          const active = getActivePane();
+          const newPane = createPane(active.cwd, false);
+          const newLeaf = { type: "leaf", paneId: newPane.id };
+          const targetLeaf = findLeafNode(tab.layout, active.id);
+
+          // Replace only the active pane's leaf with a branch containing the
+          // old pane and the new one. Other existing splits stay untouched.
+          if (targetLeaf) {
+            const existingPaneId = targetLeaf.paneId;
+            targetLeaf.type = "branch";
+            targetLeaf.dir = dir;
+            targetLeaf.children = [
+              { type: "leaf", paneId: existingPaneId },
+              newLeaf,
+            ];
+            delete targetLeaf.paneId;
+          } else {
+            tab.layout = {
+              type: "branch",
+              dir,
+              children: [tab.layout, newLeaf],
+            };
+          }
+
           tab.panes.push(newPane);
           tab.activePaneId = newPane.id;
           renderAll();
@@ -1808,7 +1871,16 @@
           const tab = getActiveTab();
           if (tab.panes.length <= 1) return;
           tab.panes = tab.panes.filter((p) => p.id !== paneId);
-          tab.activePaneId = tab.panes[tab.panes.length - 1].id;
+          tab.layout = removePaneFromLayout(tab.layout, paneId);
+          if (!tab.layout) {
+            tab.layout = {
+              type: "leaf",
+              paneId: tab.panes[tab.panes.length - 1].id,
+            };
+          }
+          if (!tab.panes.some((p) => p.id === tab.activePaneId)) {
+            tab.activePaneId = tab.panes[tab.panes.length - 1].id;
+          }
           renderAll();
         }
 
