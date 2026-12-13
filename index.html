@@ -910,13 +910,14 @@
                 <span
                   data-design-text-token="label-sm"
                   class="font-label text-label-sm text-on-surface"
-                  >explorer // ~/projects</span
+                  >explorer // ~</span
                 >
               </div>
               <span
+                id="explorer-meta"
                 data-design-text-token="label-sm"
                 class="font-label text-label-sm text-on-surface-muted"
-                >5 dirs</span
+                >5 items</span
               >
             </div>
 
@@ -1062,7 +1063,7 @@
           },
           { name: "about", desc: "Developer bio, philosophy, and focus" },
           { name: "whoami", desc: "Print effective developer identity" },
-          { name: "neofetch", desc: "Display Arch Linux system & dev panel" },
+          { name: "neofetch", desc: "Display Linux system & dev panel" },
           { name: "skills", desc: "Technical stack and proficiency matrix" },
           { name: "projects", desc: "List all featured engineering projects" },
           { name: "projects list", desc: "Tabular list of projects" },
@@ -1165,7 +1166,8 @@
         let paneCounter = 1;
         let scanlinesEnabled = true;
         let selectedProject = "wowo-cs";
-        let expandedProjects = new Set(["wowo-cs"]);
+        let selectedTreeFile = null;
+        let expandedDirs = new Set(["~", "~/projects"]);
 
         const state = {
           tabs: [],
@@ -1449,7 +1451,9 @@
                 const proj = PROJECTS[arg2];
                 if (proj) {
                   selectedProject = arg2;
-                  expandedProjects.add(arg2);
+                  selectedTreeFile = null;
+                  expandedDirs.add("~/projects");
+                  expandedDirs.add(`~/projects/${arg2}`);
                   renderProjectTree();
                   out = renderProjectDetail(proj);
                 } else {
@@ -1623,6 +1627,9 @@
                 if (PROJECTS[clean]) {
                   nextCwd = `~/projects/${clean}`;
                   selectedProject = clean;
+                  selectedTreeFile = null;
+                  expandedDirs.add("~/projects");
+                  expandedDirs.add(nextCwd);
                   renderProjectTree();
                 } else {
                   out = `<div class="text-error">cd: no such file or directory: ${escapeHtml(target)}</div>`;
@@ -1632,6 +1639,7 @@
               pane.cwd = nextCwd;
               pane.branch = nextCwd.startsWith("~/projects") ? "main" : "";
               pane.title = `zsh · ${nextCwd}`;
+              expandedDirs.add(nextCwd);
               break;
             }
 
@@ -2092,55 +2100,79 @@
           }
         }
 
+        function collectTreeRows(path, prefix) {
+          const entries = DIRS[path] || [];
+          return entries.flatMap((entry, index) => {
+            const isDir = entry.endsWith("/");
+            const name = isDir ? entry.slice(0, -1) : entry;
+            const fullPath = `${path}/${name}`;
+            const isLast = index === entries.length - 1;
+            const isExpanded = isDir && expandedDirs.has(fullPath);
+            const rows = [
+              {
+                name,
+                path: fullPath,
+                isDir,
+                isLast,
+                prefix,
+                isProject:
+                  isDir && path === "~/projects" && Boolean(PROJECTS[name]),
+              },
+            ];
+            if (isExpanded) {
+              rows.push(
+                ...collectTreeRows(
+                  fullPath,
+                  `${prefix}${isLast ? "    " : "│   "}`,
+                ),
+              );
+            }
+            return rows;
+          });
+        }
+
         function renderProjectTree() {
           const treeEl = document.getElementById("project-tree");
-          const names = Object.keys(PROJECTS);
+          const metaEl = document.getElementById("explorer-meta");
+          if (metaEl) {
+            metaEl.textContent = `${(DIRS["~"] || []).length} items`;
+          }
+
+          const rows = collectTreeRows("~", "");
           treeEl.innerHTML = `
-          <div class="text-primary font-semibold mb-1">~/projects</div>
+          <div class="text-primary font-semibold mb-1">~/</div>
           <div class="flex flex-col gap-0.5">
-            ${names
-              .map((name, i) => {
-                const isLast = i === names.length - 1;
-                const branch = isLast ? "└──" : "├──";
-                const pipe = isLast ? "&nbsp;&nbsp;&nbsp;" : "│&nbsp;&nbsp;";
-                const isSelected = selectedProject === name;
-                const isExpanded = expandedProjects.has(name);
-                const proj = PROJECTS[name];
-                return `
-                <div>
-                  <button
-                    type="button"
-                    data-tree-project="${name}"
-                    class="w-full text-left flex items-center gap-1.5 py-0.5 px-1 rounded-xs transition-colors duration-state-change ${
-                      isSelected
-                        ? "bg-primary/15 text-primary"
-                        : "text-on-surface hover:bg-surface"
-                    }"
-                  >
-                    <span class="text-on-surface-muted">${branch}</span>
-                    <span class="font-semibold">${name}/</span>
-                    <span class="ml-auto text-label-sm text-on-surface-muted">${proj.year}</span>
-                  </button>
-                  ${
-                    isExpanded
-                      ? `
-                    <div class="flex flex-col gap-0.5 text-label-sm text-on-surface-muted pl-1">
-                      ${proj.files
-                        .map(
-                          (f, fi) => `
-                        <div class="flex items-center gap-1.5 py-0.5">
-                          <span>${pipe} ${fi === proj.files.length - 1 ? "└──" : "├──"}</span>
-                          <span class="text-on-surface/80">${escapeHtml(f)}</span>
-                        </div>
-                      `,
-                        )
-                        .join("")}
-                    </div>
-                  `
-                      : ""
-                  }
-                </div>
-              `;
+            ${rows
+              .map((row) => {
+                const isExpanded = row.isDir && expandedDirs.has(row.path);
+                const isSelected = row.isProject
+                  ? selectedProject === row.name
+                  : !row.isDir && selectedTreeFile === row.path;
+                const chevron = row.isDir ? (isExpanded ? "▾" : "▸") : "·";
+                const actionAttr = row.isDir
+                  ? `data-tree-dir="${escapeHtml(row.path)}"${
+                      row.isProject
+                        ? ` data-tree-project="${escapeHtml(row.name)}"`
+                        : ""
+                    }`
+                  : `data-tree-file="${escapeHtml(row.path)}"`;
+                return `<button
+                  type="button"
+                  ${actionAttr}
+                  ${row.isDir ? `aria-expanded="${isExpanded}"` : ""}
+                  class="w-full text-left flex items-center gap-1.5 py-0.5 px-1 rounded-xs transition-colors duration-state-change ${
+                    isSelected
+                      ? "bg-primary/15 text-primary"
+                      : row.isDir
+                        ? "text-on-surface hover:bg-surface"
+                        : "text-on-surface/80 hover:bg-surface"
+                  }"
+                >
+                  <span class="text-on-surface-muted whitespace-pre">${escapeHtml(row.prefix)}${row.isLast ? "└──" : "├──"}</span>
+                  <span class="w-3 shrink-0 text-center ${row.isDir ? "text-secondary" : "text-outline"}">${chevron}</span>
+                  <span class="${row.isDir ? "font-semibold" : ""}">${escapeHtml(row.name)}${row.isDir ? "/" : ""}</span>
+                  ${row.isProject ? `<span class="ml-auto pl-2 text-label-sm text-on-surface-muted">${escapeHtml(PROJECTS[row.name].year)}</span>` : ""}
+                </button>`;
               })
               .join("")}
           </div>
@@ -2835,17 +2867,41 @@
           }
         });
 
-        // Project Explorer interactions
+        // Explorer tree interactions
+        function runExplorerCommand(command) {
+          if (getActiveTab().kind === "preview") {
+            const terminalTab = state.tabs.find((t) => t.kind !== "preview");
+            if (terminalTab) state.activeTabId = terminalTab.id;
+            else createTab();
+          }
+          executeCommand(getActivePane(), command);
+        }
+
         document
           .getElementById("project-tree")
           .addEventListener("click", (e) => {
-            const btn = e.target.closest("[data-tree-project]");
-            if (!btn) return;
-            const name = btn.dataset.treeProject;
-            selectedProject = name;
-            if (expandedProjects.has(name)) expandedProjects.delete(name);
-            else expandedProjects.add(name);
-            executeCommand(getActivePane(), `projects show ${name}`);
+            const fileBtn = e.target.closest("[data-tree-file]");
+            if (fileBtn) {
+              const path = fileBtn.dataset.treeFile;
+              selectedTreeFile = path;
+              runExplorerCommand(`cat ${path}`);
+              renderAll();
+              return;
+            }
+
+            const dirBtn = e.target.closest("[data-tree-dir]");
+            if (!dirBtn) return;
+            const path = dirBtn.dataset.treeDir;
+            const projectName = dirBtn.dataset.treeProject;
+            const wasExpanded = expandedDirs.has(path);
+            if (wasExpanded) expandedDirs.delete(path);
+            else expandedDirs.add(path);
+
+            if (projectName && !wasExpanded) {
+              selectedProject = projectName;
+              selectedTreeFile = null;
+              runExplorerCommand(`projects show ${projectName}`);
+            }
             renderAll();
           });
 
