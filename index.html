@@ -1081,8 +1081,8 @@
           { name: "clear", desc: "Clear current terminal pane buffer" },
           { name: "history", desc: "Show command history for this tab" },
           { name: "pwd", desc: "Print current working directory" },
-          { name: "ls", desc: "List directory contents" },
-          { name: "cd", desc: "Change directory (~, ~/projects, ..)" },
+          { name: "ls", desc: "List directory contents (<path>)" },
+          { name: "cd", desc: "Change directory (paths, projects, ~, ..)" },
           { name: "theme", desc: "Toggle CRT scanlines or accent preset" },
           { name: "split", desc: "Split active pane (vertical | horizontal)" },
           { name: "unsplit", desc: "Close active split pane" },
@@ -1097,7 +1097,7 @@
               { keys: ["Enter"], desc: "Run the current command" },
               {
                 keys: ["Tab"],
-                desc: "Open autocomplete and cycle through suggestions",
+                desc: "Context-aware completion for commands, paths, folders, and project names",
               },
               {
                 keys: ["↑ / ↓"],
@@ -1186,6 +1186,8 @@
             historyIndex: -1,
             completions: [],
             completionIndex: -1,
+            completionBase: "",
+            completionOriginalInput: "",
             searchMode: false,
             searchQuery: "",
           };
@@ -1501,8 +1503,18 @@
               }
               out = `<div class="flex flex-col gap-2">${fileArgs
                 .map((fileArg) => {
-                  const resolved = resolveVirtualPath(pane.cwd, fileArg);
-                  const file = getVirtualFile(resolved);
+                  let resolved = resolveVirtualPath(pane.cwd, fileArg);
+                  let file = getVirtualFile(resolved);
+                  // Convenience: bare filenames fall back to the home directory
+                  // so `cat about.md` works from any project folder.
+                  if (!file && !fileArg.includes("/") && pane.cwd !== "~") {
+                    const homeResolved = resolveVirtualPath("~", fileArg);
+                    const homeFile = getVirtualFile(homeResolved);
+                    if (homeFile) {
+                      resolved = homeResolved;
+                      file = homeFile;
+                    }
+                  }
                   if (!file) {
                     return `<div class="text-error">cat: ${escapeHtml(fileArg)}: No such file or directory</div>`;
                   }
@@ -1599,7 +1611,18 @@
               break;
 
             case "ls": {
-              const entries = DIRS[pane.cwd] || [];
+              const target = parts[1] || ".";
+              const resolved = resolveVirtualPath(pane.cwd, target);
+              const entry = getVirtualFile(resolved);
+              if (!entry) {
+                out = `<div class="text-error">ls: ${escapeHtml(target)}: No such file or directory</div>`;
+                break;
+              }
+              if (entry.type === "file") {
+                out = `<div class="py-1 text-label-md text-on-surface">${escapeHtml(target)}</div>`;
+                break;
+              }
+              const entries = DIRS[resolved] || [];
               out = `<div class="flex flex-wrap gap-x-4 gap-y-1 py-1 text-label-md">
               ${entries
                 .map((e) =>
@@ -1614,32 +1637,32 @@
 
             case "cd": {
               const target = parts[1] || "~";
-              let nextCwd = pane.cwd;
-              if (target === "~" || target === "/home/alex_tamax") {
-                nextCwd = "~";
-              } else if (target === "..") {
-                if (pane.cwd.startsWith("~/projects/")) nextCwd = "~/projects";
-                else if (pane.cwd === "~/projects") nextCwd = "~";
-              } else if (target === "projects" || target === "~/projects") {
+              const bare = target.replace(/\/+$/, "");
+              let nextCwd;
+              if (bare === "projects") {
                 nextCwd = "~/projects";
+              } else if (PROJECTS[bare] && !target.includes("/")) {
+                nextCwd = `~/projects/${bare}`;
               } else {
-                const clean = target.replace(/\/$/, "");
-                if (PROJECTS[clean]) {
-                  nextCwd = `~/projects/${clean}`;
-                  selectedProject = clean;
-                  selectedTreeFile = null;
-                  expandedDirs.add("~/projects");
-                  expandedDirs.add(nextCwd);
-                  renderProjectTree();
-                } else {
-                  out = `<div class="text-error">cd: no such file or directory: ${escapeHtml(target)}</div>`;
-                  break;
-                }
+                nextCwd = resolveVirtualPath(pane.cwd, target);
+              }
+              if (nextCwd !== "~" && !DIRS[nextCwd]) {
+                out = `<div class="text-error">cd: no such file or directory: ${escapeHtml(target)}</div>`;
+                break;
               }
               pane.cwd = nextCwd;
               pane.branch = nextCwd.startsWith("~/projects") ? "main" : "";
               pane.title = `zsh · ${nextCwd}`;
               expandedDirs.add(nextCwd);
+
+              const projectMatch = nextCwd.match(/^~\/projects\/([^/]+)$/);
+              if (projectMatch && PROJECTS[projectMatch[1]]) {
+                selectedProject = projectMatch[1];
+                selectedTreeFile = null;
+                expandedDirs.add("~/projects");
+                expandedDirs.add(nextCwd);
+                renderProjectTree();
+              }
               break;
             }
 
@@ -1935,7 +1958,7 @@
         function renderPaneMarkup(pane, tab) {
           const idx = tab.panes.findIndex((p) => p.id === pane.id);
           const isActive = pane.id === tab.activePaneId;
-          const suggestion = getAutosuggestion(pane.input);
+          const suggestion = getAutosuggestion(pane.input, pane.cwd);
           const branchHtml = pane.branch
             ? `─(<span class="text-secondary">${escapeHtml(pane.branch)}</span>)`
             : "";
@@ -2003,7 +2026,7 @@
                 ${
                   pane.completions.length > 0
                     ? `
-                  <ul role="menu" class="animate-dropdown mt-1.5 w-80 max-w-full bg-surface-container-high/95 backdrop-blur-md border border-secondary/50 rounded-sm py-1 shadow-xl z-30">
+                  <ul role="menu" class="animate-dropdown mt-1.5 w-80 max-w-full max-h-56 overflow-y-auto overscroll-contain bg-surface-container-high/95 backdrop-blur-md border border-secondary/50 rounded-sm py-1 shadow-xl z-30">
                     ${pane.completions
                       .map(
                         (item, cIdx) => `
@@ -2016,7 +2039,7 @@
                             : "text-on-surface hover:bg-surface-container"
                         }"
                       >
-                        <span class="font-semibold">${escapeHtml(item.name)}</span>
+                        <span class="font-semibold ${item.isDir ? "text-primary" : ""}">${escapeHtml(item.label)}</span>
                         <span class="text-label-sm ${cIdx === pane.completionIndex ? "text-on-surface" : "text-on-surface-muted"} truncate ml-2">${escapeHtml(item.desc)}</span>
                       </li>
                     `,
@@ -2548,19 +2571,202 @@
         // =========================================================================
         // 6. AUTOSUGGESTION, COMPLETION & HISTORY HELPERS
         // =========================================================================
-        function getAutosuggestion(input) {
-          if (!input) return "";
-          const lower = input.toLowerCase();
-          const match = COMMANDS.find(
-            (c) => c.name.startsWith(lower) && c.name !== lower,
-          );
-          return match ? match.name.slice(input.length) : "";
+        // --- Context-aware autosuggestion & completion engine ---
+        const PROJECT_SUBCOMMANDS = [
+          { name: "list", desc: "Tabular list of projects" },
+          { name: "show", desc: "Inspect project details (<name>)" },
+          { name: "preview", desc: "Open project preview in a new tab (<name>)" },
+        ];
+
+        const SPLIT_ARGS = [
+          { name: "vertical", desc: "split top / bottom" },
+          { name: "horizontal", desc: "split left / right" },
+        ];
+
+        // Split the line into the word being typed (the trailing token) and
+        // the words that have already been committed before it.
+        function getTrailingToken(input) {
+          const match = input.match(/(\S*)$/);
+          const token = match ? match[1] : "";
+          const before = input.slice(0, input.length - token.length);
+          const words = before.trim() ? before.trim().split(/\s+/) : [];
+          return { token, before, words };
         }
 
-        function getCompletions(input) {
-          const lower = input.trim().toLowerCase();
-          if (!lower) return COMMANDS.slice(0, 6);
-          return COMMANDS.filter((c) => c.name.startsWith(lower)).slice(0, 7);
+        function toCompletionItem(name, desc, isDir = false, type = "command") {
+          return { label: name, value: name, desc, isDir, type };
+        }
+
+        function getCommandCompletions(token) {
+          const prefix = token.toLowerCase();
+          const roots = new Map();
+          COMMANDS.forEach((c) => {
+            const root = c.name.split(" ")[0];
+            if (!roots.has(root)) roots.set(root, c.desc);
+          });
+          return [...roots.entries()]
+            .filter(([name]) => name.startsWith(prefix))
+            .map(([name, desc]) => toCompletionItem(name, desc));
+        }
+
+        function getProjectCompletions(token) {
+          const prefix = token.toLowerCase();
+          return Object.keys(PROJECTS)
+            .filter((name) => name.toLowerCase().startsWith(prefix))
+            .map((name) => {
+              const proj = PROJECTS[name];
+              return toCompletionItem(
+                name,
+                `${proj.status} · ${proj.year}`,
+                false,
+                "project",
+              );
+            });
+        }
+
+        function getPathCompletions(cwd, token, dirsOnly) {
+          // Completing `~` or `~/...`: resolve the directory part relative to
+          // the home directory so values stay usable in `cd` / `cat`.
+          if (token === "~") {
+            return (DIRS["~"] || [])
+              .filter((entry) => !dirsOnly || entry.endsWith("/"))
+              .map((entry) => {
+                const isDir = entry.endsWith("/");
+                return {
+                  label: `~/${entry}`,
+                  value: `~/${entry}`,
+                  desc: isDir ? "directory" : "file",
+                  isDir,
+                  type: isDir ? "directory" : "file",
+                };
+              });
+          }
+
+          const slashIdx = token.lastIndexOf("/");
+          const dirPart = slashIdx >= 0 ? token.slice(0, slashIdx + 1) : "";
+          const namePrefix = (
+            slashIdx >= 0 ? token.slice(slashIdx + 1) : token
+          ).toLowerCase();
+          const resolvedDir = dirPart
+            ? resolveVirtualPath(cwd, dirPart)
+            : cwd;
+          const items = (DIRS[resolvedDir] || [])
+            .filter((entry) => {
+              if (dirsOnly && !entry.endsWith("/")) return false;
+              return entry.toLowerCase().startsWith(namePrefix);
+            })
+            .map((entry) => {
+              const isDir = entry.endsWith("/");
+              return {
+                label: dirPart + entry,
+                value: dirPart + entry,
+                desc: isDir ? "directory" : "file",
+                isDir,
+                type: isDir ? "directory" : "file",
+              };
+            });
+
+          // Shortcuts zsh offers while completing a bare name.
+          if (!dirPart) {
+            if (cwd !== "~" && "..".startsWith(namePrefix)) {
+              items.push({
+                label: "..",
+                value: "..",
+                desc: "parent directory",
+                isDir: true,
+                type: "directory",
+              });
+            }
+            if (cwd !== "~" && "~".startsWith(namePrefix)) {
+              items.push({
+                label: "~",
+                value: "~",
+                desc: "home directory",
+                isDir: true,
+                type: "directory",
+              });
+            }
+          }
+          return items;
+        }
+
+        function getCompletionContext(input, cwd) {
+          const context = getTrailingToken(input);
+          const { token, words } = context;
+          const cmd = (words[0] || "").toLowerCase();
+          const sub = (words[1] || "").toLowerCase();
+          const prefix = token.toLowerCase();
+          let items = [];
+
+          if (words.length === 0) {
+            // First word: commands.
+            items = getCommandCompletions(token);
+          } else if (cmd === "projects") {
+            if (words.length === 1) {
+              // projects list|show|preview
+              items = PROJECT_SUBCOMMANDS.filter((s) =>
+                s.name.startsWith(prefix),
+              ).map((s) => toCompletionItem(s.name, s.desc));
+            } else if (
+              words.length === 2 &&
+              (sub === "show" || sub === "preview")
+            ) {
+              // projects show|preview <name>
+              items = getProjectCompletions(token);
+            }
+          } else if (cmd === "cd") {
+            items = getPathCompletions(cwd, token, true);
+          } else if (cmd === "cat") {
+            items = getPathCompletions(cwd, token, false);
+            // Bare filenames also resolve from home (see the `cat` fallback),
+            // so offer those when the current directory has no match.
+            if (!token.includes("/") && token !== "~" && cwd !== "~") {
+              const homeItems = getPathCompletions("~", token, false).filter(
+                (item) =>
+                  !item.isDir &&
+                  !items.some((existing) => existing.label === item.label),
+              );
+              items = items.concat(homeItems);
+            }
+          } else if (cmd === "ls") {
+            items = getPathCompletions(cwd, token, false);
+          } else if (cmd === "split" && words.length === 1) {
+            items = SPLIT_ARGS.filter((s) =>
+              s.name.startsWith(prefix),
+            ).map((s) => toCompletionItem(s.name, s.desc));
+          }
+
+          return { ...context, items };
+        }
+
+        function getAutosuggestion(input, cwd) {
+          const { token, items } = getCompletionContext(input, cwd);
+          if (!token || items.length === 0) return "";
+          const first = items[0].value;
+          // Only suggest text that can be appended verbatim. Tab completion
+          // still matches case-insensitively by replacing the whole token.
+          if (first.startsWith(token)) {
+            return first.slice(token.length);
+          }
+          return "";
+        }
+
+        function applyCompletionPreview(pane, index) {
+          const item = pane.completions[index];
+          if (!item) return;
+          pane.completionIndex = index;
+          pane.input = pane.completionBase + item.value;
+        }
+
+        function acceptUniqueCompletion(pane, item) {
+          // Directories keep their trailing slash; everything else gets a
+          // trailing space so the next argument can be typed immediately.
+          pane.input =
+            pane.completionBase + item.value + (item.isDir ? "" : " ");
+          pane.completions = [];
+          pane.completionIndex = -1;
+          pane.completionBase = "";
+          pane.completionOriginalInput = "";
         }
 
         function findHistoryMatch(tab, query) {
@@ -2654,11 +2860,13 @@
           pane.input = inputEl.value;
           pane.completions = [];
           pane.completionIndex = -1;
+          pane.completionBase = "";
+          pane.completionOriginalInput = "";
           // Update ghost suggestion without full DOM rebuild so typing stays silky smooth
           const wrapper = inputEl.parentElement;
           const ghost = wrapper.querySelector('div[aria-hidden="true"]');
           if (ghost) {
-            const sug = getAutosuggestion(pane.input);
+            const sug = getAutosuggestion(pane.input, pane.cwd);
             ghost.innerHTML = `<span class="invisible">${escapeHtml(pane.input)}</span><span class="text-on-surface-muted/60">${escapeHtml(sug)}</span>`;
           }
         });
@@ -2705,28 +2913,42 @@
             return;
           }
 
-          // Tab: Autocomplete dropdown
+          // Tab: Context-aware completion (commands, paths, projects)
           if (e.key === "Tab") {
             e.preventDefault();
             if (pane.completions.length === 0) {
-              pane.completions = getCompletions(pane.input);
-              pane.completionIndex = pane.completions.length > 0 ? 0 : -1;
+              const context = getCompletionContext(pane.input, pane.cwd);
+              if (context.items.length === 0) {
+                renderPanes();
+                return;
+              }
+              pane.completionBase = context.before;
+              pane.completionOriginalInput = pane.input;
+              if (context.items.length === 1) {
+                acceptUniqueCompletion(pane, context.items[0]);
+              } else {
+                pane.completions = context.items;
+                applyCompletionPreview(pane, 0);
+              }
             } else {
-              pane.completionIndex =
-                (pane.completionIndex + 1) % pane.completions.length;
-            }
-            if (pane.completionIndex >= 0) {
-              pane.input = pane.completions[pane.completionIndex].name;
+              const step = e.shiftKey ? -1 : 1;
+              const next =
+                (pane.completionIndex + step + pane.completions.length) %
+                pane.completions.length;
+              applyCompletionPreview(pane, next);
             }
             renderPanes();
             return;
           }
 
-          // Escape: Dismiss completion list
+          // Escape: Dismiss completion list and restore the typed prefix
           if (e.key === "Escape" && pane.completions.length > 0) {
             e.preventDefault();
+            pane.input = pane.completionOriginalInput;
             pane.completions = [];
             pane.completionIndex = -1;
+            pane.completionBase = "";
+            pane.completionOriginalInput = "";
             renderPanes();
             return;
           }
@@ -2736,7 +2958,7 @@
             (e.key === "ArrowRight" || e.key === "End") &&
             inputEl.selectionStart === pane.input.length
           ) {
-            const sug = getAutosuggestion(pane.input);
+            const sug = getAutosuggestion(pane.input, pane.cwd);
             if (sug) {
               e.preventDefault();
               pane.input += sug;
@@ -2749,10 +2971,10 @@
           if (e.key === "ArrowUp") {
             e.preventDefault();
             if (pane.completions.length > 0) {
-              pane.completionIndex =
+              const next =
                 (pane.completionIndex - 1 + pane.completions.length) %
                 pane.completions.length;
-              pane.input = pane.completions[pane.completionIndex].name;
+              applyCompletionPreview(pane, next);
             } else if (tab.history.length > 0) {
               if (pane.historyIndex === -1)
                 pane.historyIndex = tab.history.length - 1;
@@ -2766,9 +2988,9 @@
           if (e.key === "ArrowDown") {
             e.preventDefault();
             if (pane.completions.length > 0) {
-              pane.completionIndex =
+              const next =
                 (pane.completionIndex + 1) % pane.completions.length;
-              pane.input = pane.completions[pane.completionIndex].name;
+              applyCompletionPreview(pane, next);
             } else if (pane.historyIndex !== -1) {
               if (pane.historyIndex < tab.history.length - 1) {
                 pane.historyIndex++;
@@ -2789,6 +3011,8 @@
             pane.input = "";
             pane.completions = [];
             pane.completionIndex = -1;
+            pane.completionBase = "";
+            pane.completionOriginalInput = "";
             executeCommand(pane, cmdToRun);
             renderAll();
           }
@@ -2801,12 +3025,8 @@
             const pane = getActivePane();
             const idx = Number(compItem.dataset.completionIdx);
             if (pane.completions[idx]) {
-              const cmd = pane.completions[idx].name;
-              pane.input = "";
-              pane.completions = [];
-              pane.completionIndex = -1;
-              executeCommand(pane, cmd);
-              renderAll();
+              acceptUniqueCompletion(pane, pane.completions[idx]);
+              renderPanes();
             }
             return;
           }
