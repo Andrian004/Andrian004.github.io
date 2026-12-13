@@ -3,7 +3,52 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>alex_tamax@portfolio — zsh</title>
+    <title>Alexander Pertamax - Full Stack Developer</title>
+    <meta
+      name="description"
+      content="Full Stack Developer focused on JavaScript, TypeScript, Go, and building scalable web applications."
+    />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alexander Pertamax" />
+    <meta
+      property="og:title"
+      content="Alexander Pertamax — Full Stack Developer"
+    />
+    <meta
+      property="og:description"
+      content="Full Stack Developer focused on JavaScript, TypeScript, Go, and building scalable web applications."
+    />
+    <meta property="og:url" content="https://andrian004.github.io/" />
+    <meta
+      property="og:image"
+      content="https://andrian004.github.io/og-alexander-pertamax.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Alexander Pertamax — Full Stack Developer"
+    />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Alexander Pertamax — Full Stack Developer"
+    />
+    <meta
+      name="twitter:description"
+      content="Building scalable web applications with JavaScript, TypeScript, and Go."
+    />
+    <meta
+      name="twitter:image"
+      content="https://andrian004.github.io/og-alexander-pertamax.png"
+    />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script id="tailwind-config">
       /** @type {import('tailwindcss').Config} */
@@ -752,7 +797,7 @@
               </div>
 
               <!-- System Telemetry -->
-              <div
+              <!-- <div
                 class="grid grid-cols-2 gap-x-gutter-md gap-y-1 text-label-md border-b border-outline/70 pb-gutter-sm tabular-nums"
               >
                 <div class="flex justify-between">
@@ -773,7 +818,7 @@
                   <span class="text-on-surface-muted">LOCALE</span
                   ><span class="text-on-surface">UTC+7 / Remote</span>
                 </div>
-              </div>
+              </div> -->
 
               <!-- Technical Skills -->
               <div
@@ -1272,7 +1317,7 @@
         }
 
         function getInitialBootLines() {
-          const asciiLogo = `<pre class="name-gradient text-primary font-semibold leading-tight text-[8px] sm:text-label-md overflow-x-auto boot-line" style="animation-delay: 40ms;">
+          const asciiLogo = `<pre class="name-gradient text-primary font-semibold leading-tight text-[8px] sm:text-label-md overflow-hidden boot-line" style="animation-delay: 40ms;">
  █████╗ ██╗     ███████╗██╗  ██╗ █████╗ ███╗   ██╗██████╗ ███████╗██████╗
 ██╔══██╗██║     ██╔════╝╚██╗██╔╝██╔══██╗████╗  ██║██╔══██╗██╔════╝██╔══██╗
 ███████║██║     █████╗   ╚███╔╝ ███████║██╔██╗ ██║██║  ██║█████╗  ██████╔╝
@@ -2575,7 +2620,10 @@
         const PROJECT_SUBCOMMANDS = [
           { name: "list", desc: "Tabular list of projects" },
           { name: "show", desc: "Inspect project details (<name>)" },
-          { name: "preview", desc: "Open project preview in a new tab (<name>)" },
+          {
+            name: "preview",
+            desc: "Open project preview in a new tab (<name>)",
+          },
         ];
 
         const SPLIT_ARGS = [
@@ -2647,9 +2695,7 @@
           const namePrefix = (
             slashIdx >= 0 ? token.slice(slashIdx + 1) : token
           ).toLowerCase();
-          const resolvedDir = dirPart
-            ? resolveVirtualPath(cwd, dirPart)
-            : cwd;
+          const resolvedDir = dirPart ? resolveVirtualPath(cwd, dirPart) : cwd;
           const items = (DIRS[resolvedDir] || [])
             .filter((entry) => {
               if (dirsOnly && !entry.endsWith("/")) return false;
@@ -2731,9 +2777,9 @@
           } else if (cmd === "ls") {
             items = getPathCompletions(cwd, token, false);
           } else if (cmd === "split" && words.length === 1) {
-            items = SPLIT_ARGS.filter((s) =>
-              s.name.startsWith(prefix),
-            ).map((s) => toCompletionItem(s.name, s.desc));
+            items = SPLIT_ARGS.filter((s) => s.name.startsWith(prefix)).map(
+              (s) => toCompletionItem(s.name, s.desc),
+            );
           }
 
           return { ...context, items };
@@ -2988,8 +3034,7 @@
           if (e.key === "ArrowDown") {
             e.preventDefault();
             if (pane.completions.length > 0) {
-              const next =
-                (pane.completionIndex + 1) % pane.completions.length;
+              const next = (pane.completionIndex + 1) % pane.completions.length;
               applyCompletionPreview(pane, next);
             } else if (pane.historyIndex !== -1) {
               if (pane.historyIndex < tab.history.length - 1) {
