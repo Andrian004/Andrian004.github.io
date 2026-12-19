@@ -1134,7 +1134,7 @@
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
           { name: "games", desc: "List playable games in the terminal" },
-          { name: "games play", desc: "Play a game (e.g. games play tetris)" },
+          { name: "games play", desc: "Play a game (tetris, syntax-sprint)" },
           { name: "exit", desc: "Close active pane or tab" },
         ];
 
@@ -1292,7 +1292,7 @@
             }
             return result || { ok: false, error: "Failed to open game." };
           }
-          tab.panes[0].title = `game · ${gameId}`;
+          tab.panes[0].title = `game · ${tab.gameId || gameId}`;
           return { ok: true, tab };
         }
 
@@ -1636,19 +1636,22 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span></div>`;
-                  break;
-                }
-                const found = available.find((g) => g.id === gameName);
-                if (!found) {
-                  out = `<div class="text-error">games: '${escapeHtml(gameName)}' not found. Run <span class="text-primary">games</span> to see available games.</div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span> or <span class="text-primary">games play syntax-sprint</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
                 if (!opened.ok) {
-                  out = `<div class="text-error">games: ${escapeHtml(opened.error || "failed to open game")}</div>`;
+                  out = `<div class="text-error">games: '${escapeHtml(gameName)}' not found. Run <span class="text-primary">games</span> to see available games.</div>`;
                 } else {
-                  out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(found.name)}</span> in a new tab… Use keyboard to play.</div>`;
+                  const canonicalId = (opened.tab && opened.tab.gameId) || gameName;
+                  const openedGame = window.PortfolioGames && typeof window.PortfolioGames.listGames === "function"
+                    ? window.PortfolioGames.listGames().find((g) => g.id === canonicalId)
+                    : null;
+                  const label = openedGame ? openedGame.name : canonicalId;
+                  const hint = canonicalId === "syntax-sprint"
+                    ? "Type the code in the panel to play."
+                    : "Use keyboard to play.";
+                  out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
               }
@@ -2245,6 +2248,16 @@
               setTimeout(() => {
                 try { gameRoot.focus(); } catch (e) {}
               }, 0);
+              const gameInput = container.querySelector("[data-game-input]");
+              if (gameInput) {
+                setTimeout(() => {
+                  try {
+                    gameInput.focus();
+                    const len = gameInput.value.length;
+                    gameInput.setSelectionRange(len, len);
+                  } catch (e) {}
+                }, 30);
+              }
             }
             return;
           }
@@ -3019,6 +3032,17 @@
         );
 
         panesContainer.addEventListener("input", (e) => {
+          const gameInputEl = e.target.closest("textarea[data-game-input]");
+          if (gameInputEl) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && window.PortfolioGames && typeof window.PortfolioGames.handleInput === "function") {
+              window.PortfolioGames.handleInput(tab, gameInputEl.value, {
+                render: () => { renderPanes(); updateStatusBar(); },
+              });
+            }
+            return;
+          }
+
           const inputEl = e.target.closest("input[data-pane-input]");
           if (!inputEl) return;
           const pane = getActivePane();
@@ -3350,6 +3374,9 @@
 
         // Global Keyboard Shortcuts
         document.addEventListener("keydown", (e) => {
+          // Ignore keys already consumed by the terminal input (e.g. the Enter
+          // that runs `games play ...` must not auto-start the new game tab).
+          if (e.defaultPrevented) return;
           const activeGameTab = getActiveTab();
           if (
             activeGameTab &&

@@ -716,6 +716,370 @@
     return false;
   }
 
+  // =========================================================================
+  // SYNTAX SPRINT — coding typing test
+  // =========================================================================
+
+  var SPRINT_DURATION_MS = 60 * 1000;
+
+  var SPRINT_SAMPLES = {
+    python: [
+      "def fibonacci(n: int) -> int:\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a",
+      "from dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: float\n    y: float\n\n    def distance(self) -> float:\n        return (self.x ** 2 + self.y ** 2) ** 0.5",
+      "def group_by(items, key):\n    result = {}\n    for item in items:\n        result.setdefault(key(item), []).append(item)\n    return result"
+    ],
+    typescript: [
+      "type Result<T> = { ok: true; value: T } | { ok: false; error: string };\n\nfunction unwrap<T>(result: Result<T>): T {\n  if (!result.ok) throw new Error(result.error);\n  return result.value;\n}",
+      "export function debounce<T extends (...args: any[]) => void>(\n  fn: T,\n  delay: number,\n): (...args: Parameters<T>) => void {\n  let timer: ReturnType<typeof setTimeout> | undefined;\n  return (...args) => {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn(...args), delay);\n  };\n}",
+      "interface User { id: number; name: string; email?: string }\n\nconst emails = (users: User[]): string[] =>\n  users\n    .filter((user): user is User & { email: string } => Boolean(user.email))\n    .map((user) => user.email);"
+    ],
+    golang: [
+      "package main\n\nimport \"fmt\"\n\nfunc factorial(n int) int {\n\tif n <= 1 {\n\t\treturn 1\n\t}\n\treturn n * factorial(n-1)\n}\n\nfunc main() {\n\tfmt.Println(factorial(5))\n}",
+      "func reverse[T any](values []T) []T {\n\tout := make([]T, len(values))\n\tfor i, value := range values {\n\t\tout[len(values)-1-i] = value\n\t}\n\treturn out\n}",
+      "type Cache[K comparable, V any] struct {\n\tmu sync.RWMutex\n\tdata map[K]V\n}\n\nfunc (c *Cache[K, V]) Get(key K) (V, bool) {\n\tc.mu.RLock()\n\tdefer c.mu.RUnlock()\n\tvalue, ok := c.data[key]\n\treturn value, ok\n}"
+    ],
+    rust: [
+      "fn fibonacci(n: u32) -> u64 {\n    let (mut a, mut b) = (0, 1);\n    for _ in 0..n {\n        let next = a + b;\n        a = b;\n        b = next;\n    }\n    a\n}",
+      "use std::collections::HashMap;\n\nfn word_count(text: &str) -> HashMap<&str, usize> {\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        *counts.entry(word).or_insert(0) += 1;\n    }\n    counts\n}",
+      "#[derive(Debug, Clone)]\nstruct Point {\n    x: f64,\n    y: f64,\n}\n\nimpl Point {\n    fn magnitude(&self) -> f64 {\n        (self.x * self.x + self.y * self.y).sqrt()\n    }\n}"
+    ],
+    php: [
+      "<?php\n\nfunction fibonacci(int $n): int {\n    $a = 0;\n    $b = 1;\n    for ($i = 0; $i < $n; $i++) {\n        [$a, $b] = [$b, $a + $b];\n    }\n    return $a;\n}",
+      "<?php\n\nfunction groupBy(array $items, callable $key): array {\n    $result = [];\n    foreach ($items as $item) {\n        $result[$key($item)][] = $item;\n    }\n    return $result;\n}",
+      "<?php\n\ndeclare(strict_types=1);\n\nfinal class Money {\n    public function __construct(\n        private readonly int $amount,\n        private readonly string $currency,\n    ) {}\n\n    public function format(): string {\n        return sprintf('%s %d', $this->currency, $this->amount);\n    }\n}"
+    ]
+  };
+
+  var SPRINT_LANGUAGE_LABELS = {
+    python: "Python",
+    typescript: "TypeScript",
+    golang: "Golang",
+    rust: "Rust",
+    php: "PHP",
+  };
+
+  function sprintEscapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function normalizeTyped(value) {
+    return String(value || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  }
+
+  function shuffle(array) {
+    var copy = array.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function buildSprintSnippets() {
+    var languages = ["python", "typescript", "golang", "rust", "php"];
+    var snippets = languages.map(function (language) {
+      var pool = SPRINT_SAMPLES[language];
+      var code = pool[Math.floor(Math.random() * pool.length)];
+      return { language: language, code: normalizeTyped(code) };
+    });
+    return shuffle(snippets);
+  }
+
+  function createSprintState() {
+    return {
+      status: "ready", // ready | playing | finished
+      snippets: buildSprintSnippets(),
+      index: 0,
+      typed: "",
+      completed: [],
+      startedAt: null,
+      endsAt: null,
+      finishedAt: null,
+      tickId: null,
+      lastResult: null,
+    };
+  }
+
+  function ensureSprintState(tab) {
+    if (!tab.sprintState) tab.sprintState = createSprintState();
+    return tab.sprintState;
+  }
+
+  function stopSprintTick(state) {
+    if (state.tickId) {
+      clearInterval(state.tickId);
+      state.tickId = null;
+    }
+  }
+
+  function sprintCorrectChars(state) {
+    var total = 0;
+    for (var i = 0; i < state.completed.length; i++) {
+      total += state.completed[i].code.length;
+    }
+    // Count correctly typed chars of the in-progress snippet too, including
+    // when time ran out mid-snippet so partial progress is not lost.
+    if (state.index < state.snippets.length) {
+      var target = state.snippets[state.index].code;
+      var typed = state.typed;
+      var limit = Math.min(target.length, typed.length);
+      for (var j = 0; j < limit; j++) {
+        if (target[j] === typed[j]) total++;
+      }
+    }
+    return total;
+  }
+
+  function sprintStats(state, endedAt) {
+    var now = endedAt || Date.now();
+    var elapsedMs = state.startedAt ? Math.max(1, now - state.startedAt) : 1;
+    var minutes = elapsedMs / 60000;
+    var correct = sprintCorrectChars(state);
+    var typedTotal = 0;
+    if (state.index < state.snippets.length) {
+      typedTotal = state.typed.length;
+    }
+    for (var i = 0; i < state.completed.length; i++) {
+      typedTotal += state.completed[i].code.length;
+    }
+    var wpm = Math.round(correct / 5 / minutes);
+    var kpm = Math.round(correct / minutes);
+    var accuracy = typedTotal > 0 ? Math.round((correct / typedTotal) * 100) : 100;
+    return {
+      wpm: wpm,
+      kpm: kpm,
+      accuracy: accuracy,
+      correct: correct,
+      elapsedMs: elapsedMs,
+      completed: state.completed.length,
+    };
+  }
+
+  function finishSprint(tab, helpers) {
+    var state = ensureSprintState(tab);
+    if (state.status !== "playing") return;
+    state.status = "finished";
+    state.finishedAt = Math.min(Date.now(), state.endsAt || Date.now());
+    state.lastResult = sprintStats(state, state.finishedAt);
+    stopSprintTick(state);
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function startSprint(tab, helpers) {
+    var state = ensureSprintState(tab);
+    state.status = "playing";
+    state.snippets = buildSprintSnippets();
+    state.index = 0;
+    state.typed = "";
+    state.completed = [];
+    state.startedAt = Date.now();
+    state.endsAt = state.startedAt + SPRINT_DURATION_MS;
+    state.finishedAt = null;
+    state.lastResult = null;
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function advanceSprint(tab, helpers) {
+    var state = ensureSprintState(tab);
+    var current = state.snippets[state.index];
+    if (current) {
+      state.completed.push({ language: current.language, code: current.code });
+    }
+    state.index++;
+    state.typed = "";
+    if (state.index >= state.snippets.length) {
+      finishSprint(tab, helpers);
+      return;
+    }
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function startSprintTick(tab, helpers) {
+    var state = ensureSprintState(tab);
+    stopSprintTick(state);
+    state.tickId = setInterval(function () {
+      if (state.status !== "playing") {
+        stopSprintTick(state);
+        return;
+      }
+      if (Date.now() >= state.endsAt) {
+        state.typed = normalizeTyped(state.typed);
+        finishSprint(tab, helpers);
+      } else {
+        // Lightweight HUD update only — a full re-render would recreate the
+        // textarea and reset the player's focus/cursor while typing.
+        updateSprintHud(tab);
+      }
+    }, 250);
+  }
+
+  function renderSprintCode(state) {
+    var snippet = state.snippets[state.index];
+    if (!snippet) return "";
+    var target = snippet.code;
+    var typed = state.typed;
+    var html = "";
+    for (var i = 0; i < target.length; i++) {
+      var ch = target[i];
+      var cls = "color:#a9b6c6;";
+      if (i < typed.length) cls = typed[i] === ch ? "color:#a6e22e;background:rgba(166,226,46,0.10);" : "color:#ff6b8a;background:rgba(255,107,138,0.14);";
+      else if (i === typed.length && state.status === "playing") cls = "color:#0b0f14;background:#38f9d7;";
+      if (ch === "\n") html += '<span style="' + cls + '">↵\n</span>';
+      else html += '<span style="' + cls + '">' + sprintEscapeHtml(ch) + "</span>";
+    }
+    if (typed.length > target.length) {
+      html += '<span style="color:#ff6b8a;background:rgba(255,107,138,0.14);">' + sprintEscapeHtml(typed.slice(target.length)) + "</span>";
+    }
+    return html;
+  }
+
+  function renderSprint(tab) {
+    var state = ensureSprintState(tab);
+    var stats = sprintStats(state, state.status === "finished" ? state.finishedAt : Date.now());
+    var header = '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">SYNTAX SPRINT</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/syntax-sprint</span></div>'
+      + '<div style="font-size:12px;color:#8b98a8;">60s coding typing test</div>'
+      + '</div>';
+
+    if (state.status === "ready") {
+      var last = state.lastResult;
+      return '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">'
+        + header
+        + '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,3vw,24px);">'
+        +   '<div style="width:100%;max-width:720px;text-align:center;display:flex;flex-direction:column;gap:14px;">'
+        +     '<div style="font-size:clamp(22px,5vw,34px);font-weight:800;color:#38f9d7;letter-spacing:1px;">SYNTAX SPRINT</div>'
+        +     '<div style="color:#a9b6c6;font-size:13px;line-height:1.6;">Type real code from five random snippets. You have exactly <span style="color:#ffd866;">60 seconds</span>. Languages are randomly picked from Python, TypeScript, Golang, Rust, and PHP.</div>'
+        +     '<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;">'
+        +       ["Python", "TypeScript", "Golang", "Rust", "PHP"].map(function (lang) { return '<span style="padding:4px 8px;border:1px solid #344253;border-radius:999px;font-size:11px;color:#b8c4d3;background:#121922;">' + lang + '</span>'; }).join("")
+        +     '</div>'
+        +     (last ? '<div style="padding:12px;border:1px solid #2f6f73;background:#102022;border-radius:8px;display:flex;justify-content:center;flex-wrap:wrap;gap:18px;font-size:12px;"><div><span style="color:#8b98a8;">WPM</span> <span style="color:#a6e22e;font-weight:700;">' + last.wpm + '</span></div><div><span style="color:#8b98a8;">KPM</span> <span style="color:#ffd866;font-weight:700;">' + last.kpm + '</span></div><div><span style="color:#8b98a8;">ACCURACY</span> <span style="color:#d7dde5;">' + last.accuracy + '%</span></div></div>' : '')
+        +     '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">'
+        +       '<button type="button" data-game-action="start" style="min-width:150px;min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 14px JetBrains Mono,monospace;cursor:pointer;">Start sprint</button>'
+        +     '</div>'
+        +     '<div style="color:#6f7c8d;font-size:11px;line-height:1.6;">Tip: type the code exactly as shown. Press <span style="color:#38f9d7;">Skip</span> if you are stuck. Accuracy and KPM/WPM are calculated from correct characters.</div>'
+        +   '</div>'
+        + '</div>'
+        + '</div>';
+    }
+
+    var snippet = state.snippets[state.index];
+    var timeLeft = state.status === "finished" ? 0 : Math.max(0, Math.ceil(((state.endsAt || Date.now()) - Date.now()) / 1000));
+    var progress = Math.round((state.completed.length / state.snippets.length) * 100);
+
+    if (state.status === "finished") {
+      var result = state.lastResult || sprintStats(state, state.finishedAt || Date.now());
+      return '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">'
+        + header
+        + '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,3vw,24px);">'
+        +   '<div style="width:100%;max-width:640px;display:flex;flex-direction:column;gap:14px;text-align:center;">'
+        +     '<div style="font-size:clamp(22px,5vw,32px);font-weight:800;color:#a6e22e;">SPRINT COMPLETE</div>'
+        +     '<div style="font-size:12px;color:#8b98a8;">' + (state.completed.length >= state.snippets.length ? "All snippets typed." : "Time is up.") + '</div>'
+        +     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;">'
+        +       '<div style="padding:14px;background:#121922;border:1px solid #2a3340;border-radius:8px;"><div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">WPM</div><div style="color:#a6e22e;font-size:clamp(24px,5vw,32px);font-weight:800;">' + result.wpm + '</div></div>'
+        +       '<div style="padding:14px;background:#121922;border:1px solid #2a3340;border-radius:8px;"><div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">KPM</div><div style="color:#ffd866;font-size:clamp(24px,5vw,32px);font-weight:800;">' + result.kpm + '</div></div>'
+        +       '<div style="padding:14px;background:#121922;border:1px solid #2a3340;border-radius:8px;"><div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">ACCURACY</div><div style="color:#38f9d7;font-size:clamp(24px,5vw,32px);font-weight:800;">' + result.accuracy + '%</div></div>'
+        +     '</div>'
+        +     '<div style="font-size:12px;color:#b8c4d3;">Correct characters: <span style="color:#ffd866;">' + result.correct + '</span> · Snippets: <span style="color:#d7dde5;">' + result.completed + '/' + state.snippets.length + '</span> · Time: <span style="color:#d7dde5;">' + Math.round(result.elapsedMs / 1000) + 's</span></div>'
+        +     '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">'
+        +       '<button type="button" data-game-action="start" style="min-width:140px;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Play again</button>'
+        +       '<button type="button" data-game-action="quit" style="min-width:100px;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Quit</button>'
+        +     '</div>'
+        +   '</div>'
+        + '</div>'
+        + '</div>';
+    }
+
+    return '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">'
+      + header
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;">'
+      +   '<div style="font-size:11px;color:#8b98a8;">TIME <span data-game-hud="time" style="color:' + (timeLeft <= 10 ? '#ff6b8a' : '#ffd866') + ';font-weight:700;">' + timeLeft + 's</span></div>'
+      +   '<div style="font-size:11px;color:#8b98a8;">WPM <span data-game-hud="wpm" style="color:#a6e22e;font-weight:700;">' + stats.wpm + '</span></div>'
+      +   '<div style="font-size:11px;color:#8b98a8;">KPM <span data-game-hud="kpm" style="color:#ffd866;font-weight:700;">' + stats.kpm + '</span></div>'
+      +   '<div style="font-size:11px;color:#8b98a8;">ACC <span data-game-hud="acc" style="color:#38f9d7;font-weight:700;">' + stats.accuracy + '%</span></div>'
+      +   '<div style="font-size:11px;color:#8b98a8;">PROGRESS <span data-game-hud="progress" style="color:#d7dde5;font-weight:700;">' + progress + '%</span></div>'
+      + '</div>'
+      + '<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:clamp(10px,2vw,16px);overflow:auto;">'
+      +   '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">'
+      +     '<div style="display:flex;align-items:center;gap:8px;"><span style="color:#8b98a8;font-size:11px;">LANGUAGE</span><span style="padding:3px 9px;border-radius:999px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font-size:11px;font-weight:700;">' + (SPRINT_LANGUAGE_LABELS[snippet.language] || snippet.language) + '</span></div>'
+      +     '<div style="display:flex;align-items:center;gap:8px;"><span style="color:#8b98a8;font-size:11px;">SNIPPET ' + (state.index + 1) + '/' + state.snippets.length + '</span><button type="button" data-game-action="skip" style="padding:5px 10px;border-radius:6px;border:1px solid #344253;background:#18212b;color:#b8c4d3;font:600 11px JetBrains Mono,monospace;cursor:pointer;">Skip</button></div>'
+      +   '</div>'
+      +   '<div data-game-code style="flex:0 0 auto;white-space:pre-wrap;overflow:auto;max-height:46vh;padding:12px;background:#0b0f14;border:1px solid #2a3340;border-radius:8px;font-size:clamp(11px,2.8vw,14px);line-height:1.55;">' + renderSprintCode(state) + '</div>'
+      +   '<textarea data-game-input spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Type the code exactly as shown..." style="flex:1;min-height:150px;width:100%;box-sizing:border-box;resize:none;padding:12px;background:#0b0f14;border:1px solid #344253;border-radius:8px;color:#d7dde5;font:12px/1.55 JetBrains Mono,monospace;outline:none;white-space:pre;overflow:auto;">' + sprintEscapeHtml(state.typed) + '</textarea>'
+      +   '<div style="color:#6f7c8d;font-size:10px;line-height:1.5;">Tab/indentation matters. The next snippet loads automatically when the current one is exact.</div>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function updateSprintHud(tab) {
+    var state = tab && tab.sprintState;
+    if (!state) return;
+    var root = document.querySelector("[data-game-root]");
+    if (!root) return;
+    var stats = sprintStats(state, state.status === "finished" ? state.finishedAt : Date.now());
+    var timeLeft = state.status === "finished" ? 0 : Math.max(0, Math.ceil(((state.endsAt || Date.now()) - Date.now()) / 1000));
+    var values = {
+      time: timeLeft + "s",
+      wpm: String(stats.wpm),
+      kpm: String(stats.kpm),
+      acc: stats.accuracy + "%",
+      progress: Math.round((state.completed.length / state.snippets.length) * 100) + "%",
+    };
+    Object.keys(values).forEach(function (key) {
+      var el = root.querySelector('[data-game-hud="' + key + '"]');
+      if (el) el.textContent = values[key];
+    });
+    var timeEl = root.querySelector('[data-game-hud="time"]');
+    if (timeEl) timeEl.style.color = timeLeft <= 10 ? "#ff6b8a" : "#ffd866";
+  }
+
+  function handleSprintInput(tab, value, helpers) {
+    var state = ensureSprintState(tab);
+    if (state.status !== "playing") return false;
+    state.typed = normalizeTyped(value);
+    var current = state.snippets[state.index];
+    if (!current) return true;
+
+    if (state.typed === current.code) {
+      advanceSprint(tab, helpers);
+      return true;
+    }
+
+    var root = document.querySelector("[data-game-root]");
+    var codeEl = root && root.querySelector("[data-game-code]");
+    if (codeEl) codeEl.innerHTML = renderSprintCode(state);
+    updateSprintHud(tab);
+    return true;
+  }
+
+  function doSprintAction(tab, action, helpers) {
+    var state = ensureSprintState(tab);
+    if (action === "start") {
+      startSprint(tab, helpers);
+      startSprintTick(tab, helpers);
+      return true;
+    }
+    if (action === "quit") {
+      stopSprintTick(state);
+      state.status = "ready";
+      state.typed = "";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "skip") {
+      if (state.status !== "playing") return false;
+      advanceSprint(tab, helpers);
+      return true;
+    }
+    return false;
+  }
+
   // Public API used by index.html
   var api = {
     listGames: function () {
@@ -726,54 +1090,104 @@
           desc: "Classic falling blocks puzzle",
           command: "games play tetris",
         },
+        {
+          id: "syntax-sprint",
+          name: "Syntax Sprint",
+          desc: "60-second coding typing test with random snippets",
+          command: "games play syntax-sprint",
+        },
       ];
     },
     openGame: function (tab, gameId) {
       var id = String(gameId || "").toLowerCase();
-      if (id !== "tetris") return { ok: false, error: "Unknown game: " + id };
-      tab.kind = "game";
-      tab.gameId = "tetris";
-      tab.title = "tetris";
-      ensureTetrisState(tab);
-      return { ok: true };
+      if (id === "tetris") {
+        tab.kind = "game";
+        tab.gameId = "tetris";
+        tab.title = "tetris";
+        ensureTetrisState(tab);
+        return { ok: true };
+      }
+      if (id === "syntax-sprint" || id === "syntaxsprint" || id === "sprint" || id === "typing" || id === "code") {
+        tab.kind = "game";
+        tab.gameId = "syntax-sprint";
+        tab.title = "syntax-sprint";
+        ensureSprintState(tab);
+        return { ok: true };
+      }
+      return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
-      if (!tab || tab.gameId !== "tetris")
-        return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
-      return renderTetris(tab);
+      if (!tab) return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
+      if (tab.gameId === "tetris") return renderTetris(tab);
+      if (tab.gameId === "syntax-sprint") return renderSprint(tab);
+      return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
+    },
+    handleInput: function (tab, value, helpers) {
+      if (!tab || tab.gameId !== "syntax-sprint") return false;
+      return handleSprintInput(tab, value, helpers);
+    },
+    updateHud: function (tab) {
+      if (!tab || tab.gameId !== "syntax-sprint") return;
+      updateSprintHud(tab);
     },
     handleAction: function (tab, action, helpers) {
-      if (!tab || tab.gameId !== "tetris") return false;
-      var rerender = function () {
-        if (helpers && typeof helpers.render === "function") helpers.render();
-      };
-      var handled = doAction(tab, action, rerender);
-      if (handled && helpers && typeof helpers.render === "function")
-        helpers.render();
-      return handled;
+      if (!tab) return false;
+      if (tab.gameId === "tetris") {
+        var rerender = function () {
+          if (helpers && typeof helpers.render === "function") helpers.render();
+        };
+        var handled = doAction(tab, action, rerender);
+        if (handled && helpers && typeof helpers.render === "function")
+          helpers.render();
+        return handled;
+      }
+      if (tab.gameId === "syntax-sprint") return doSprintAction(tab, action, helpers);
+      return false;
     },
     handleKey: function (tab, e, helpers) {
-      if (!tab || tab.gameId !== "tetris") return false;
-      var key = e.key;
-      var lower = String(key).toLowerCase();
-      var action = null;
-      if (key === "Enter") action = "start";
-      else if (lower === "p") action = "pause";
-      else if (lower === "q") action = "quit";
-      else if (key === "ArrowLeft") action = "left";
-      else if (key === "ArrowRight") action = "right";
-      else if (key === "ArrowDown") action = "down";
-      else if (key === "ArrowUp") action = "rotate";
-      else if (key === " " || key === "Spacebar") action = "drop";
-      if (!action) return false;
+      if (!tab) return false;
+      if (tab.gameId === "tetris") {
+        var key = e.key;
+        var lower = String(key).toLowerCase();
+        var action = null;
+        if (key === "Enter") action = "start";
+        else if (lower === "p") action = "pause";
+        else if (lower === "q") action = "quit";
+        else if (key === "ArrowLeft") action = "left";
+        else if (key === "ArrowRight") action = "right";
+        else if (key === "ArrowDown") action = "down";
+        else if (key === "ArrowUp") action = "rotate";
+        else if (key === " " || key === "Spacebar") action = "drop";
+        if (!action) return false;
 
-      // Rerender once through the shared action handler.
-      var handled = api.handleAction(tab, action, helpers);
-      if (handled) e.preventDefault();
-      return handled;
+        // Rerender once through the shared action handler.
+        var handled = api.handleAction(tab, action, helpers);
+        if (handled) e.preventDefault();
+        return handled;
+      }
+      if (tab.gameId === "syntax-sprint") {
+        // Typing is handled by the textarea input event; only shortcuts act here.
+        var inInput = e.target && e.target.closest && e.target.closest("[data-game-input]");
+        if (inInput) return false;
+        if (e.key === "Enter") {
+          var state = ensureSprintState(tab);
+          if (state.status === "ready" || state.status === "finished") {
+            e.preventDefault();
+            api.handleAction(tab, "start", helpers);
+            return true;
+          }
+        } else if (String(e.key).toLowerCase() === "q") {
+          e.preventDefault();
+          api.handleAction(tab, "quit", helpers);
+          return true;
+        }
+      }
+      return false;
     },
     disposeTab: function (tab) {
-      if (tab && tab.gameState) stopTick(tab.gameState);
+      if (!tab) return;
+      if (tab.gameState) stopTick(tab.gameState);
+      if (tab.sprintState) stopSprintTick(tab.sprintState);
     },
   };
 
