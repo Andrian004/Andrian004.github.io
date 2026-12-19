@@ -50,6 +50,7 @@
       content="https://andrian004.github.io/og-alexander-pertamax.png"
     />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="./game.js"></script>
     <script id="tailwind-config">
       /** @type {import('tailwindcss').Config} */
       globalThis.tailwind = globalThis.tailwind || {};
@@ -1132,6 +1133,8 @@
           { name: "split", desc: "Split active pane (vertical | horizontal)" },
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
+          { name: "games", desc: "List playable games in the terminal" },
+          { name: "games play", desc: "Play a game (e.g. games play tetris)" },
           { name: "exit", desc: "Close active pane or tab" },
         ];
 
@@ -1273,6 +1276,24 @@
           tab.previewUrl = project.preview;
           tab.panes[0].title = `preview · ${project.name}`;
           return tab;
+        }
+
+        function openGameTab(gameId) {
+          if (!window.PortfolioGames || typeof window.PortfolioGames.openGame !== "function") {
+            return { ok: false, error: "Game engine not loaded." };
+          }
+          const tab = createTab(`game: ${gameId}`);
+          const result = window.PortfolioGames.openGame(tab, gameId);
+          if (!result || !result.ok) {
+            // rollback tab on failure
+            state.tabs = state.tabs.filter((t) => t.id !== tab.id);
+            if (state.activeTabId === tab.id && state.tabs.length > 0) {
+              state.activeTabId = state.tabs[state.tabs.length - 1].id;
+            }
+            return result || { ok: false, error: "Failed to open game." };
+          }
+          tab.panes[0].title = `game · ${gameId}`;
+          return { ok: true, tab };
         }
 
         function getActiveTab() {
@@ -1593,6 +1614,47 @@
               </div>
             </div>`;
               break;
+
+            case "games": {
+              const sub = arg1;
+              const gameName = (parts[2] || "").toLowerCase();
+              const gamesApi = window.PortfolioGames;
+              const available = gamesApi && typeof gamesApi.listGames === "function" ? gamesApi.listGames() : [];
+              if (!sub || sub === "list") {
+                out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+                  <div class="text-primary font-semibold">Games (playable in terminal)</div>
+                  ${available.map((g) => `
+                    <div class="flex flex-wrap items-baseline gap-2">
+                      <button type="button" data-run-cmd="games play ${escapeHtml(g.id)}" class="text-secondary font-semibold hover:text-primary hover:underline w-28 text-left">${escapeHtml(g.name)}</button>
+                      <span class="text-on-surface-muted">${escapeHtml(g.desc)}</span>
+                      <button type="button" data-run-cmd="games play ${escapeHtml(g.id)}" class="text-label-sm text-primary border border-primary/40 rounded-xs px-1.5 hover:bg-primary/10">play</button>
+                    </div>
+                  `).join("") || `<div class="text-warning">No games available (game engine not loaded).</div>`}
+                  <div class="text-on-surface-muted mt-1">Run <span class="text-primary">games play &lt;name&gt;</span> or click a game to open it in a new tab.</div>
+                </div>`;
+                break;
+              }
+              if (sub === "play") {
+                if (!gameName) {
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span></div>`;
+                  break;
+                }
+                const found = available.find((g) => g.id === gameName);
+                if (!found) {
+                  out = `<div class="text-error">games: '${escapeHtml(gameName)}' not found. Run <span class="text-primary">games</span> to see available games.</div>`;
+                  break;
+                }
+                const opened = openGameTab(gameName);
+                if (!opened.ok) {
+                  out = `<div class="text-error">games: ${escapeHtml(opened.error || "failed to open game")}</div>`;
+                } else {
+                  out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(found.name)}</span> in a new tab… Use keyboard to play.</div>`;
+                }
+                break;
+              }
+              out = `<div class="text-error">games: unknown subcommand '${escapeHtml(sub)}'. Try <span class="text-primary">games</span> or <span class="text-primary">games play tetris</span>.</div>`;
+              break;
+            }
 
             case "education":
               out = `<div class="py-1 flex flex-col gap-1 text-label-md">
@@ -2143,12 +2205,47 @@
           </div>`;
         }
 
+        function renderGameTab(tab) {
+          const gameName = tab.gameId || "game";
+          const content = window.PortfolioGames && typeof window.PortfolioGames.render === "function"
+            ? window.PortfolioGames.render(tab)
+            : `<div style="padding:16px;color:#ff6b8a;font-family:monospace;">Game engine not loaded.</div>`;
+          return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
+            <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
+              <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
+                <span class="w-2 h-2 rounded-full bg-error/70"></span>
+                <span class="w-2 h-2 rounded-full bg-warning/70"></span>
+                <span class="w-2 h-2 rounded-full bg-success/70"></span>
+              </span>
+              <span class="font-label text-label-sm text-primary font-semibold truncate">game</span>
+              <span class="text-outline shrink-0">·</span>
+              <span class="text-on-surface-muted text-label-sm truncate">${escapeHtml(gameName)}</span>
+              <span class="ml-auto shrink-0 text-label-sm text-on-surface-muted">keyboard controls active</span>
+            </div>
+            <div class="flex-1 min-h-0 relative overflow-hidden">
+              ${content}
+            </div>
+          </div>`;
+        }
+
         function renderPanes() {
           const tab = getActiveTab();
           const container = document.getElementById("terminal-panes-container");
           if (tab.kind === "preview") {
             container.className = "flex-1 min-h-0 flex";
             container.innerHTML = renderPreviewTab(tab);
+            return;
+          }
+          if (tab.kind === "game") {
+            container.className = "flex-1 min-h-0 flex";
+            container.innerHTML = renderGameTab(tab);
+            const gameRoot = container.querySelector("[data-game-root]");
+            if (gameRoot) {
+              // Focus the game area so keyboard controls work immediately.
+              setTimeout(() => {
+                try { gameRoot.focus(); } catch (e) {}
+              }, 0);
+            }
             return;
           }
           container.className = "flex-1 min-h-0 flex gap-gutter-xs";
@@ -2599,6 +2696,11 @@
               tab.previewProject || "";
             return;
           }
+          if (tab.kind === "game") {
+            document.getElementById("status-pane").textContent = "game";
+            document.getElementById("status-cwd").textContent = `~/games/${tab.gameId || "unknown"}`;
+            return;
+          }
           const pane = getActivePane();
           const paneIdx = tab.panes.findIndex((p) => p.id === pane.id) + 1;
           document.getElementById("status-pane").textContent =
@@ -2780,6 +2882,20 @@
             items = SPLIT_ARGS.filter((s) => s.name.startsWith(prefix)).map(
               (s) => toCompletionItem(s.name, s.desc),
             );
+          } else if (cmd === "games") {
+            if (words.length === 1) {
+              const subs = [
+                { name: "list", desc: "List available games" },
+                { name: "play", desc: "Play a game (games play <name>)" },
+              ];
+              items = subs.filter((s) => s.name.startsWith(prefix)).map((s) => toCompletionItem(s.name, s.desc));
+            } else if (words.length === 2 && sub === "play") {
+              const gamesApi = window.PortfolioGames;
+              const available = gamesApi && typeof gamesApi.listGames === "function" ? gamesApi.listGames() : [];
+              items = available
+                .filter((g) => g.id.toLowerCase().startsWith(prefix))
+                .map((g) => toCompletionItem(g.id, g.desc || "game", false, "game"));
+            }
           }
 
           return { ...context, items };
@@ -2827,7 +2943,7 @@
 
         function splitActivePane(dir) {
           const tab = getActiveTab();
-          if (tab.kind === "preview" || tab.panes.length >= 3) return;
+          if (tab.kind === "preview" || tab.kind === "game" || tab.panes.length >= 3) return;
           const active = getActivePane();
           const newPane = createPane(active.cwd, false);
           const newLeaf = { type: "leaf", paneId: newPane.id };
@@ -2877,6 +2993,10 @@
         function closeTab(tabId) {
           if (state.tabs.length <= 1) return;
           const idx = state.tabs.findIndex((t) => t.id === tabId);
+          const closingTab = state.tabs[idx];
+          if (closingTab && closingTab.kind === "game" && window.PortfolioGames && typeof window.PortfolioGames.disposeTab === "function") {
+            window.PortfolioGames.disposeTab(closingTab);
+          }
           state.tabs = state.tabs.filter((t) => t.id !== tabId);
           if (state.activeTabId === tabId) {
             state.activeTabId = state.tabs[Math.max(0, idx - 1)].id;
@@ -3065,6 +3185,17 @@
 
         // Click inside panes (activate pane, run quick-command buttons, click completion)
         panesContainer.addEventListener("click", (e) => {
+          const gameActionBtn = e.target.closest("[data-game-action]");
+          if (gameActionBtn) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
+              window.PortfolioGames.handleAction(tab, gameActionBtn.dataset.gameAction, {
+                render: () => { renderPanes(); updateStatusBar(); },
+              });
+            }
+            return;
+          }
+
           const compItem = e.target.closest("li[data-completion-idx]");
           if (compItem) {
             const pane = getActivePane();
@@ -3219,6 +3350,22 @@
 
         // Global Keyboard Shortcuts
         document.addEventListener("keydown", (e) => {
+          const activeGameTab = getActiveTab();
+          if (
+            activeGameTab &&
+            activeGameTab.kind === "game" &&
+            window.PortfolioGames &&
+            typeof window.PortfolioGames.handleKey === "function"
+          ) {
+            const handled = window.PortfolioGames.handleKey(activeGameTab, e, {
+              render: () => {
+                renderPanes();
+                updateStatusBar();
+              },
+            });
+            if (handled) return;
+          }
+
           if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "O") {
             e.preventDefault();
             createTab();
