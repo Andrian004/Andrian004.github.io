@@ -305,18 +305,19 @@
     return Math.max(90, 800 - level * 60);
   }
 
-  function loadBestScore() {
+  function loadBestScore(gameId, legacyKey) {
     try {
-      var v = localStorage.getItem("portfolio.tetris.bestScore");
-      var n = Number(v);
+      var raw = localStorage.getItem("portfolio." + gameId + ".bestScore");
+      if (raw == null && legacyKey) raw = localStorage.getItem(legacyKey);
+      var n = Number(raw);
       return Number.isFinite(n) && n > 0 ? n : 0;
     } catch (e) {
       return 0;
     }
   }
-  function saveBestScore(score) {
+  function saveBestScore(gameId, score) {
     try {
-      localStorage.setItem("portfolio.tetris.bestScore", String(score));
+      localStorage.setItem("portfolio." + gameId + ".bestScore", String(score));
     } catch (e) {}
   }
 
@@ -330,7 +331,7 @@
       level: 0,
       status: "ready", // ready | playing | paused | gameover
       lastScore: null,
-      bestScore: loadBestScore(),
+      bestScore: loadBestScore("tetris"),
       tickId: null,
     };
   }
@@ -355,7 +356,7 @@
     state.lastScore = state.score;
     if (state.score > state.bestScore) {
       state.bestScore = state.score;
-      saveBestScore(state.score);
+      saveBestScore("tetris", state.score);
     }
     stopTick(state);
   }
@@ -831,6 +832,7 @@
       finishedAt: null,
       tickId: null,
       lastResult: null,
+      bestWpm: loadBestScore("syntax-sprint"),
     };
   }
 
@@ -896,6 +898,13 @@
     state.status = "finished";
     state.finishedAt = Math.min(Date.now(), state.endsAt || Date.now());
     state.lastResult = sprintStats(state, state.finishedAt);
+    if (typeof state.bestWpm !== "number")
+      state.bestWpm = loadBestScore("syntax-sprint");
+    if (state.lastResult.wpm > (state.bestWpm || 0)) {
+      state.bestWpm = state.lastResult.wpm;
+      saveBestScore("syntax-sprint", state.bestWpm);
+    }
+    state.lastResult.bestWpm = state.bestWpm || 0;
     stopSprintTick(state);
     if (helpers && typeof helpers.render === "function") helpers.render();
   }
@@ -1016,8 +1025,14 @@
             last.kpm +
             '</span></div><div><span style="color:#8b98a8;">ACCURACY</span> <span style="color:#d7dde5;">' +
             last.accuracy +
-            "%</span></div></div>"
-          : "") +
+            '%</span></div><div><span style="color:#8b98a8;">BEST WPM</span> <span style="color:#7ee787;font-weight:700;">' +
+            (state.bestWpm || last.bestWpm || 0) +
+            "</span></div></div>"
+          : state.bestWpm > 0
+            ? '<div style="font-size:12px;color:#8b98a8;">Best WPM: <span style="color:#7ee787;font-weight:700;">' +
+              state.bestWpm +
+              "</span></div>"
+            : "") +
         '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">' +
         '<button type="button" data-game-action="start" style="min-width:150px;min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 14px JetBrains Mono,monospace;cursor:pointer;">Start sprint</button>' +
         "</div>" +
@@ -1073,7 +1088,9 @@
         state.snippets.length +
         '</span> · Time: <span style="color:#d7dde5;">' +
         Math.round(result.elapsedMs / 1000) +
-        "s</span></div>" +
+        's</span> · Best WPM: <span style="color:#7ee787;">' +
+        (state.bestWpm || result.bestWpm || 0) +
+        "</span></div>" +
         '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">' +
         '<button type="button" data-game-action="start" style="min-width:140px;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Play again</button>' +
         '<button type="button" data-game-action="quit" style="min-width:100px;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Quit</button>' +
@@ -1203,6 +1220,550 @@
     return false;
   }
 
+  // =========================================================================
+  // MINESWEEPER
+  // =========================================================================
+
+  var MINE_ROWS = 16;
+  var MINE_COLS = 16;
+  var MINE_COUNT = 45; // hard / challenging
+
+  function createMineState() {
+    return {
+      rows: MINE_ROWS,
+      cols: MINE_COLS,
+      mines: MINE_COUNT,
+      board: [],
+      status: "ready", // ready | playing | won | lost
+      startedAt: null,
+      endedAt: null,
+      elapsedMs: 0,
+      tickId: null,
+      flagMode: false,
+      revealedCount: 0,
+      flags: 0,
+      bestTimeMs: loadBestScore("minesweeper"),
+      lastTimeMs: null,
+      exploded: null,
+    };
+  }
+
+  function ensureMineState(tab) {
+    if (!tab.mineState) tab.mineState = createMineState();
+    return tab.mineState;
+  }
+  function stopMineTick(state) {
+    if (state.tickId) {
+      clearInterval(state.tickId);
+      state.tickId = null;
+    }
+  }
+  function mineIndex(r, c, cols) {
+    return r * cols + c;
+  }
+
+  function buildEmptyMineBoard(rows, cols) {
+    var board = [];
+    for (var r = 0; r < rows; r++)
+      for (var c = 0; c < cols; c++)
+        board.push({
+          r: r,
+          c: c,
+          mine: false,
+          revealed: false,
+          flagged: false,
+          adjacent: 0,
+        });
+    return board;
+  }
+
+  function mineNeighbors(r, c, rows, cols) {
+    var out = [];
+    for (var dr = -1; dr <= 1; dr++)
+      for (var dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        var nr = r + dr,
+          nc = c + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols)
+          out.push({ r: nr, c: nc });
+      }
+    return out;
+  }
+
+  function placeMines(state, safeR, safeC) {
+    var rows = state.rows,
+      cols = state.cols,
+      forbidden = {};
+    forbidden[mineIndex(safeR, safeC, cols)] = true;
+    var safeN = mineNeighbors(safeR, safeC, rows, cols);
+    for (var i = 0; i < safeN.length; i++)
+      forbidden[mineIndex(safeN[i].r, safeN[i].c, cols)] = true;
+    var positions = [];
+    for (var r = 0; r < rows; r++)
+      for (var c = 0; c < cols; c++) {
+        var idx = mineIndex(r, c, cols);
+        if (!forbidden[idx]) positions.push(idx);
+      }
+    for (var p = positions.length - 1; p > 0; p--) {
+      var j = Math.floor(Math.random() * (p + 1));
+      var tmp = positions[p];
+      positions[p] = positions[j];
+      positions[j] = tmp;
+    }
+    var minesToPlace = Math.min(state.mines, positions.length);
+    for (var m = 0; m < minesToPlace; m++)
+      state.board[positions[m]].mine = true;
+    for (var r2 = 0; r2 < rows; r2++)
+      for (var c2 = 0; c2 < cols; c2++) {
+        var cell = state.board[mineIndex(r2, c2, cols)];
+        if (cell.mine) {
+          cell.adjacent = 0;
+          continue;
+        }
+        var nbs = mineNeighbors(r2, c2, rows, cols),
+          count = 0;
+        for (var n = 0; n < nbs.length; n++)
+          if (state.board[mineIndex(nbs[n].r, nbs[n].c, cols)].mine) count++;
+        cell.adjacent = count;
+      }
+  }
+
+  function mineElapsedMs(state) {
+    if (state.status === "playing" && state.startedAt)
+      return Date.now() - state.startedAt;
+    if ((state.status === "won" || state.status === "lost") && state.startedAt)
+      return (state.endedAt || Date.now()) - state.startedAt;
+    return state.elapsedMs || 0;
+  }
+  function mineFormatTime(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000)),
+      m = Math.floor(total / 60),
+      sec = total % 60;
+    return (m > 0 ? m + ":" + (sec < 10 ? "0" : "") + sec : String(sec)) + "s";
+  }
+  function mineFormatTimeShort(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000)),
+      m = Math.floor(total / 60),
+      sec = total % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+
+  function revealMineCell(state, r, c) {
+    var idx = mineIndex(r, c, state.cols),
+      cell = state.board[idx];
+    if (!cell || cell.revealed || cell.flagged)
+      return { changed: false, boom: false };
+    cell.revealed = true;
+    state.revealedCount++;
+    if (cell.mine) return { changed: true, boom: true };
+    if (cell.adjacent === 0) {
+      var stack = mineNeighbors(r, c, state.rows, state.cols);
+      while (stack.length) {
+        var n = stack.pop(),
+          nc = state.board[mineIndex(n.r, n.c, state.cols)];
+        if (!nc || nc.revealed || nc.flagged || nc.mine) continue;
+        nc.revealed = true;
+        state.revealedCount++;
+        if (nc.adjacent === 0) {
+          var more = mineNeighbors(n.r, n.c, state.rows, state.cols);
+          for (var k = 0; k < more.length; k++) stack.push(more[k]);
+        }
+      }
+    }
+    return { changed: true, boom: false };
+  }
+
+  function checkMineWin(state) {
+    return state.revealedCount >= state.rows * state.cols - state.mines;
+  }
+
+  function finishMine(tab, won, explodedCell) {
+    var state = ensureMineState(tab);
+    stopMineTick(state);
+    state.endedAt = Date.now();
+    state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
+    state.lastTimeMs = state.elapsedMs;
+    state.status = won ? "won" : "lost";
+    state.exploded = explodedCell || null;
+    if (!won) {
+      for (var i = 0; i < state.board.length; i++)
+        if (state.board[i].mine) state.board[i].revealed = true;
+    } else {
+      for (var j = 0; j < state.board.length; j++)
+        if (state.board[j].mine) state.board[j].flagged = true;
+      if (!state.bestTimeMs || state.elapsedMs < state.bestTimeMs) {
+        state.bestTimeMs = state.elapsedMs;
+        saveBestScore("minesweeper", state.elapsedMs);
+      }
+    }
+  }
+
+  function startMineGame(tab, helpers) {
+    var best =
+      (tab.mineState && tab.mineState.bestTimeMs) ||
+      loadBestScore("minesweeper");
+    tab.mineState = createMineState();
+    tab.mineState.bestTimeMs = best;
+    var state = tab.mineState;
+    state.status = "playing";
+    state.board = buildEmptyMineBoard(state.rows, state.cols);
+    state.startedAt = Date.now();
+    startMineTick(tab, helpers);
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function startMineTick(tab, helpers) {
+    var state = ensureMineState(tab);
+    stopMineTick(state);
+    state.tickId = setInterval(function () {
+      if (state.status !== "playing") {
+        stopMineTick(state);
+        return;
+      }
+      updateMineHud(tab);
+    }, 250);
+  }
+
+  function toggleMineFlag(state, r, c) {
+    var cell = state.board[mineIndex(r, c, state.cols)];
+    if (!cell || cell.revealed) return false;
+    cell.flagged = !cell.flagged;
+    state.flags += cell.flagged ? 1 : -1;
+    return true;
+  }
+
+  function handleMineCellAction(tab, r, c, mode, helpers) {
+    var state = ensureMineState(tab);
+    if (state.status === "won" || state.status === "lost") return false;
+    if (r < 0 || r >= state.rows || c < 0 || c >= state.cols) return false;
+    if (state.status === "ready") {
+      startMineGame(tab, helpers);
+      state = tab.mineState;
+    }
+    if (mode === "flag") {
+      var changed = toggleMineFlag(state, r, c);
+      if (changed && helpers && typeof helpers.render === "function")
+        helpers.render();
+      return changed;
+    }
+    var cell = state.board[mineIndex(r, c, state.cols)];
+    if (!cell || cell.flagged || cell.revealed) return false;
+    var hasMines = false;
+    for (var i = 0; i < state.board.length; i++) {
+      if (state.board[i].mine) {
+        hasMines = true;
+        break;
+      }
+    }
+    if (!hasMines) placeMines(state, r, c);
+    var result = revealMineCell(state, r, c);
+    if (!result.changed) return false;
+    if (result.boom) finishMine(tab, false, { r: r, c: c });
+    else if (checkMineWin(state)) finishMine(tab, true, null);
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function handleMineChord(tab, r, c, helpers) {
+    var state = ensureMineState(tab);
+    if (state.status !== "playing") return false;
+    var cell = state.board[mineIndex(r, c, state.cols)];
+    if (!cell || !cell.revealed || cell.adjacent <= 0) return false;
+    var nbs = mineNeighbors(r, c, state.rows, state.cols),
+      flags = 0;
+    for (var i = 0; i < nbs.length; i++)
+      if (state.board[mineIndex(nbs[i].r, nbs[i].c, state.cols)].flagged)
+        flags++;
+    if (flags !== cell.adjacent) return false;
+    var changed = false;
+    for (var j = 0; j < nbs.length; j++) {
+      var nr = nbs[j].r,
+        nc = nbs[j].c,
+        ncCell = state.board[mineIndex(nr, nc, state.cols)];
+      if (!ncCell || ncCell.revealed || ncCell.flagged) continue;
+      var res = revealMineCell(state, nr, nc);
+      if (res.changed) changed = true;
+      if (res.boom) {
+        finishMine(tab, false, { r: nr, c: nc });
+        if (helpers && typeof helpers.render === "function") helpers.render();
+        return true;
+      }
+    }
+    if (changed && checkMineWin(state)) finishMine(tab, true, null);
+    if (changed && helpers && typeof helpers.render === "function")
+      helpers.render();
+    return changed;
+  }
+
+  function doMineAction(tab, action, helpers, payload) {
+    var state = ensureMineState(tab);
+    if (action === "start" || action === "restart") {
+      startMineGame(tab, helpers);
+      return true;
+    }
+    if (action === "toggle-flag-mode") {
+      state.flagMode = !state.flagMode;
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "quit") {
+      stopMineTick(state);
+      tab.mineState = createMineState();
+      tab.mineState.bestTimeMs = loadBestScore("minesweeper");
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "reveal" && payload)
+      return handleMineCellAction(
+        tab,
+        payload.r,
+        payload.c,
+        state.flagMode ? "flag" : "reveal",
+        helpers,
+      );
+    if (action === "flag" && payload)
+      return handleMineCellAction(tab, payload.r, payload.c, "flag", helpers);
+    if (action === "chord" && payload)
+      return handleMineChord(tab, payload.r, payload.c, helpers);
+    return false;
+  }
+
+  function mineNumberColor(n) {
+    var colors = {
+      1: "#6ea8ff",
+      2: "#7ee787",
+      3: "#ff7b72",
+      4: "#d2a8ff",
+      5: "#ffa657",
+      6: "#79c0ff",
+      7: "#e6edf3",
+      8: "#ffd866",
+    };
+    return colors[n] || "#d7dde5";
+  }
+
+  function renderMineBoard(state) {
+    var rows = state.rows,
+      cols = state.cols,
+      html = "";
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var cell = state.board[mineIndex(r, c, cols)] || {
+          revealed: false,
+          flagged: false,
+          mine: false,
+          adjacent: 0,
+        };
+        var isExploded =
+          state.exploded && state.exploded.r === r && state.exploded.c === c;
+        var bg = "#1b2532",
+          color = "#d7dde5",
+          content = "",
+          border = "1px solid #2d3948",
+          cursor = "pointer",
+          shadow = "inset 0 1px 0 rgba(255,255,255,0.04)";
+        if (cell.revealed) {
+          bg = cell.mine ? (isExploded ? "#7a1f2b" : "#3a1f28") : "#0f151d";
+          border = "1px solid #1f2a36";
+          shadow = "none";
+          if (cell.mine) {
+            content = "●";
+            color = isExploded ? "#ffb3bf" : "#ff6b8a";
+          } else if (cell.adjacent > 0) {
+            content = String(cell.adjacent);
+            color = mineNumberColor(cell.adjacent);
+          }
+        } else if (cell.flagged) {
+          content = "⚑";
+          color = "#ffd866";
+          bg = "#1e2633";
+        }
+        if (state.status === "won" || state.status === "lost")
+          cursor = "default";
+        html +=
+          '<button type="button" data-mine-cell="1" data-r="' +
+          r +
+          '" data-c="' +
+          c +
+          '"' +
+          ' style="width:var(--mcell);height:var(--mcell);min-width:var(--mcell);min-height:var(--mcell);padding:0;margin:0;' +
+          "background:" +
+          bg +
+          ";color:" +
+          color +
+          ";border:" +
+          border +
+          ";box-shadow:" +
+          shadow +
+          ";" +
+          "font:700 clamp(10px,2.2vw,14px) JetBrains Mono,monospace;line-height:1;display:flex;align-items:center;justify-content:center;" +
+          "cursor:" +
+          cursor +
+          ';user-select:none;-webkit-user-select:none;touch-action:manipulation;border-radius:2px;">' +
+          content +
+          "</button>";
+      }
+    }
+    return (
+      '<div data-mine-board style="display:grid;grid-template-columns:repeat(' +
+      cols +
+      ',var(--mcell));gap:2px;padding:clamp(6px,1.2vw,10px);background:#0b0f14;border:1px solid #2a3340;border-radius:8px;width:max-content;max-width:100%;user-select:none;-webkit-user-select:none;">' +
+      html +
+      "</div>"
+    );
+  }
+
+  function updateMineHud(tab) {
+    var state = tab && tab.mineState;
+    if (!state) return;
+    var root = document.querySelector("[data-game-root]");
+    if (!root) return;
+    var timeEl = root.querySelector('[data-game-hud="mine-time"]');
+    var flagsEl = root.querySelector('[data-game-hud="mine-flags"]');
+    var leftEl = root.querySelector('[data-game-hud="mine-left"]');
+    if (timeEl) timeEl.textContent = mineFormatTimeShort(mineElapsedMs(state));
+    if (flagsEl) flagsEl.textContent = String(state.flags);
+    if (leftEl)
+      leftEl.textContent = String(Math.max(0, state.mines - state.flags));
+  }
+
+  function renderMinesweeper(tab) {
+    var state = ensureMineState(tab);
+    if (!state.board || state.board.length === 0)
+      state.board = buildEmptyMineBoard(state.rows, state.cols);
+    var elapsed = mineElapsedMs(state);
+    var statusLabel =
+      {
+        ready: '<span style="color:#ffd866;">READY</span>',
+        playing: '<span style="color:#a6e22e;">IN PROGRESS</span>',
+        won: '<span style="color:#7ee787;">CLEARED</span>',
+        lost: '<span style="color:#ff6b8a;">BOOM</span>',
+      }[state.status] || state.status;
+    var bestText = state.bestTimeMs ? mineFormatTime(state.bestTimeMs) : "--";
+    var minesLeft = Math.max(0, state.mines - state.flags);
+    var flagModeLabel = state.flagMode ? "Flag mode: ON" : "Flag mode: OFF";
+    var flagModeStyle = state.flagMode
+      ? "background:#3a2a12;color:#ffd866;border-color:#8a6a2a;"
+      : "background:#18212b;color:#d7dde5;border-color:#344253;";
+    var overlay = "";
+    if (state.status === "ready") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.72);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;max-width:100%;">' +
+        '<div style="color:#ff6b8a;font-size:clamp(16px,4vw,22px);font-weight:700;margin-bottom:8px;">MINESWEEPER</div>' +
+        '<div style="color:#d7dde5;font-size:12px;margin-bottom:8px;">Clear the field without hitting a mine.</div>' +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">' +
+        state.rows +
+        "×" +
+        state.cols +
+        " · " +
+        state.mines +
+        " mines · Hard<br>Click/tap to reveal · Right-click or Flag mode to flag<br>First click is always safe</div>" +
+        (state.bestTimeMs
+          ? '<div style="margin-top:10px;color:#7ee787;font-size:12px;">Best time: ' +
+            bestText +
+            "</div>"
+          : "") +
+        '<div style="margin-top:12px;"><button type="button" data-game-action="start" style="min-width:130px;min-height:42px;padding:8px 14px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Start</button></div>' +
+        "</div></div>";
+    } else if (state.status === "won") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.72);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;">' +
+        '<div style="color:#7ee787;font-size:clamp(18px,4vw,24px);font-weight:700;margin-bottom:8px;">FIELD CLEARED</div>' +
+        '<div style="color:#d7dde5;font-size:13px;margin-bottom:4px;">Time: <span style="color:#ffd866;font-weight:700;">' +
+        mineFormatTime(state.lastTimeMs || elapsed) +
+        "</span></div>" +
+        '<div style="color:#8b98a8;font-size:12px;margin-bottom:10px;">Best time: <span style="color:#7ee787;">' +
+        bestText +
+        "</span></div>" +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+        '<button type="button" data-game-action="start" style="min-width:110px;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Play again</button>' +
+        '<button type="button" data-game-action="quit" style="min-width:90px;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Quit</button>' +
+        "</div></div></div>";
+    } else if (state.status === "lost") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.72);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;">' +
+        '<div style="color:#ff6b8a;font-size:clamp(18px,4vw,24px);font-weight:700;margin-bottom:8px;">BOOM!</div>' +
+        '<div style="color:#d7dde5;font-size:12px;margin-bottom:4px;">You hit a mine.</div>' +
+        '<div style="color:#8b98a8;font-size:12px;margin-bottom:10px;">Time: ' +
+        mineFormatTime(state.lastTimeMs || elapsed) +
+        ' · Best: <span style="color:#7ee787;">' +
+        bestText +
+        "</span></div>" +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+        '<button type="button" data-game-action="start" style="min-width:110px;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Try again</button>' +
+        '<button type="button" data-game-action="quit" style="min-width:90px;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Quit</button>' +
+        "</div></div></div>";
+    }
+
+    return (
+      '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;--mcell:clamp(18px,calc((100vw - 48px)/' +
+      state.cols +
+      '),30px);">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">' +
+      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#ff6b8a;font-weight:700;">MINESWEEPER</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/minesweeper</span></div>' +
+      '<div style="font-size:12px;color:#8b98a8;">Status: ' +
+      statusLabel +
+      "</div>" +
+      "</div>" +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;">' +
+      '<div style="font-size:11px;color:#8b98a8;">TIME <span data-game-hud="mine-time" style="color:#ffd866;font-weight:700;">' +
+      mineFormatTimeShort(elapsed) +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">MINES LEFT <span data-game-hud="mine-left" style="color:#ff6b8a;font-weight:700;">' +
+      minesLeft +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">FLAGS <span data-game-hud="mine-flags" style="color:#6ea8ff;font-weight:700;">' +
+      state.flags +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">BEST <span style="color:#7ee787;font-weight:700;">' +
+      bestText +
+      "</span></div>" +
+      "</div>" +
+      '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:clamp(10px,2vw,16px);align-items:flex-start;justify-content:center;overflow:auto;flex-wrap:wrap;align-content:flex-start;">' +
+      '<div style="position:relative;flex:0 0 auto;max-width:100%;margin-inline:auto;">' +
+      renderMineBoard(state) +
+      overlay +
+      "</div>" +
+      '<div style="flex:1 1 220px;min-width:min(220px,100%);max-width:340px;display:flex;flex-direction:column;gap:10px;margin-inline:auto;">' +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:8px;">CONTROLS</div>' +
+      '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;">' +
+      '<div><span style="color:#38f9d7;">Click/Tap</span> reveal a cell</div>' +
+      '<div><span style="color:#38f9d7;">Right-click</span> place/remove flag</div>' +
+      '<div><span style="color:#38f9d7;">Flag mode</span> tap to flag (mobile)</div>' +
+      '<div><span style="color:#38f9d7;">Double-click</span> chord a number</div>' +
+      "</div>" +
+      "</div>" +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<button type="button" data-game-action="toggle-flag-mode" style="flex:1;min-width:140px;min-height:42px;padding:8px 10px;border-radius:8px;border:1px solid #344253;font:700 12px JetBrains Mono,monospace;cursor:pointer;' +
+      flagModeStyle +
+      '">' +
+      flagModeLabel +
+      "</button>" +
+      '<button type="button" data-game-action="start" style="min-height:42px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Restart</button>' +
+      "</div>" +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">DIFFICULTY</div>' +
+      '<div style="color:#ffb86c;font-size:13px;font-weight:700;">Hard</div>' +
+      '<div style="color:#8b98a8;font-size:11px;margin-top:4px;">' +
+      state.rows +
+      "×" +
+      state.cols +
+      " grid · " +
+      state.mines +
+      " mines</div>" +
+      '<div style="color:#8b98a8;font-size:11px;margin-top:4px;">Best time: <span style="color:#7ee787;">' +
+      bestText +
+      "</span></div>" +
+      "</div>" +
+      "</div>" +
+      "</div>" +
+      "</div>"
+    );
+  }
   // Public API used by index.html
   var api = {
     listGames: function () {
@@ -1218,6 +1779,12 @@
           name: "Syntax Sprint",
           desc: "60-second coding typing test with random snippets",
           command: "games play syntax-sprint",
+        },
+        {
+          id: "minesweeper",
+          name: "Minesweeper",
+          desc: "Hard 16x16 minefield — clear it as fast as you can",
+          command: "games play minesweeper",
         },
       ];
     },
@@ -1243,6 +1810,13 @@
         ensureSprintState(tab);
         return { ok: true };
       }
+      if (id === "minesweeper" || id === "mine" || id === "mines") {
+        tab.kind = "game";
+        tab.gameId = "minesweeper";
+        tab.title = "minesweeper";
+        ensureMineState(tab);
+        return { ok: true };
+      }
       return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
@@ -1250,6 +1824,7 @@
         return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
       if (tab.gameId === "tetris") return renderTetris(tab);
       if (tab.gameId === "syntax-sprint") return renderSprint(tab);
+      if (tab.gameId === "minesweeper") return renderMinesweeper(tab);
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
@@ -1257,10 +1832,11 @@
       return handleSprintInput(tab, value, helpers);
     },
     updateHud: function (tab) {
-      if (!tab || tab.gameId !== "syntax-sprint") return;
-      updateSprintHud(tab);
+      if (!tab) return;
+      if (tab.gameId === "syntax-sprint") updateSprintHud(tab);
+      else if (tab.gameId === "minesweeper") updateMineHud(tab);
     },
-    handleAction: function (tab, action, helpers) {
+    handleAction: function (tab, action, helpers, payload) {
       if (!tab) return false;
       if (tab.gameId === "tetris") {
         var rerender = function () {
@@ -1273,6 +1849,8 @@
       }
       if (tab.gameId === "syntax-sprint")
         return doSprintAction(tab, action, helpers);
+      if (tab.gameId === "minesweeper")
+        return doMineAction(tab, action, helpers, payload);
       return false;
     },
     handleKey: function (tab, e, helpers) {
@@ -1290,14 +1868,11 @@
         else if (key === "ArrowUp") action = "rotate";
         else if (key === " " || key === "Spacebar") action = "drop";
         if (!action) return false;
-
-        // Rerender once through the shared action handler.
         var handled = api.handleAction(tab, action, helpers);
         if (handled) e.preventDefault();
         return handled;
       }
       if (tab.gameId === "syntax-sprint") {
-        // Typing is handled by the textarea input event; only shortcuts act here.
         var inInput =
           e.target && e.target.closest && e.target.closest("[data-game-input]");
         if (inInput) return false;
@@ -1314,12 +1889,35 @@
           return true;
         }
       }
+      if (tab.gameId === "minesweeper") {
+        if (e.key === "Enter") {
+          var ms = ensureMineState(tab);
+          if (
+            ms.status === "ready" ||
+            ms.status === "won" ||
+            ms.status === "lost"
+          ) {
+            e.preventDefault();
+            api.handleAction(tab, "start", helpers);
+            return true;
+          }
+        } else if (String(e.key).toLowerCase() === "f") {
+          e.preventDefault();
+          api.handleAction(tab, "toggle-flag-mode", helpers);
+          return true;
+        } else if (String(e.key).toLowerCase() === "q") {
+          e.preventDefault();
+          api.handleAction(tab, "quit", helpers);
+          return true;
+        }
+      }
       return false;
     },
     disposeTab: function (tab) {
       if (!tab) return;
       if (tab.gameState) stopTick(tab.gameState);
       if (tab.sprintState) stopSprintTick(tab.sprintState);
+      if (tab.mineState) stopMineTick(tab.mineState);
     },
   };
 

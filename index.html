@@ -1134,7 +1134,7 @@
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
           { name: "games", desc: "List playable games in the terminal" },
-          { name: "games play", desc: "Play a game (tetris, syntax-sprint)" },
+          { name: "games play", desc: "Play a game (tetris, syntax-sprint, minesweeper)" },
           { name: "exit", desc: "Close active pane or tab" },
         ];
 
@@ -1636,7 +1636,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span> or <span class="text-primary">games play syntax-sprint</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play syntax-sprint</span>, or <span class="text-primary">games play minesweeper</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1650,7 +1650,9 @@
                   const label = openedGame ? openedGame.name : canonicalId;
                   const hint = canonicalId === "syntax-sprint"
                     ? "Type the code in the panel to play."
-                    : "Use keyboard to play.";
+                    : canonicalId === "minesweeper"
+                      ? "Click to reveal, right-click to flag."
+                      : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
@@ -2213,6 +2215,9 @@
           const content = window.PortfolioGames && typeof window.PortfolioGames.render === "function"
             ? window.PortfolioGames.render(tab)
             : `<div style="padding:16px;color:#ff6b8a;font-family:monospace;">Game engine not loaded.</div>`;
+          const gameHint = gameName === "minesweeper"
+            ? "click to reveal · right-click to flag"
+            : (gameName === "syntax-sprint" ? "type to play · 60s" : "keyboard controls active");
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -2223,7 +2228,7 @@
               <span class="font-label text-label-sm text-primary font-semibold truncate">game</span>
               <span class="text-outline shrink-0">·</span>
               <span class="text-on-surface-muted text-label-sm truncate">${escapeHtml(gameName)}</span>
-              <span class="ml-auto shrink-0 text-label-sm text-on-surface-muted">keyboard controls active</span>
+              <span class="ml-auto shrink-0 text-label-sm text-on-surface-muted">${escapeHtml(gameHint)}</span>
             </div>
             <div class="flex-1 min-h-0 relative overflow-hidden">
               ${content}
@@ -3208,7 +3213,44 @@
         });
 
         // Click inside panes (activate pane, run quick-command buttons, click completion)
+        panesContainer.addEventListener("contextmenu", (e) => {
+          const mineCell = e.target.closest("[data-mine-cell]");
+          if (mineCell) {
+            e.preventDefault();
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && tab.gameId === "minesweeper" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
+              window.PortfolioGames.handleAction(tab, "flag", {
+                render: () => { renderPanes(); updateStatusBar(); },
+              }, { r: Number(mineCell.dataset.r), c: Number(mineCell.dataset.c) });
+            }
+          }
+        });
+
+        panesContainer.addEventListener("dblclick", (e) => {
+          const mineCell = e.target.closest("[data-mine-cell]");
+          if (mineCell) {
+            e.preventDefault();
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && tab.gameId === "minesweeper" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
+              window.PortfolioGames.handleAction(tab, "chord", {
+                render: () => { renderPanes(); updateStatusBar(); },
+              }, { r: Number(mineCell.dataset.r), c: Number(mineCell.dataset.c) });
+            }
+          }
+        });
+
         panesContainer.addEventListener("click", (e) => {
+          const mineCell = e.target.closest("[data-mine-cell]");
+          if (mineCell) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && tab.gameId === "minesweeper" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
+              window.PortfolioGames.handleAction(tab, "reveal", {
+                render: () => { renderPanes(); updateStatusBar(); },
+              }, { r: Number(mineCell.dataset.r), c: Number(mineCell.dataset.c) });
+            }
+            return;
+          }
+
           const gameActionBtn = e.target.closest("[data-game-action]");
           if (gameActionBtn) {
             const tab = getActiveTab();
