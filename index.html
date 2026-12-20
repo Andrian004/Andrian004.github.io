@@ -1134,7 +1134,7 @@
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
           { name: "games", desc: "List playable games in the terminal" },
-          { name: "games play", desc: "Play a game (tetris, syntax-sprint, minesweeper)" },
+          { name: "games play", desc: "Play a game (tetris, code-sprint, minesweeper)" },
           { name: "exit", desc: "Close active pane or tab" },
         ];
 
@@ -1636,7 +1636,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play syntax-sprint</span>, or <span class="text-primary">games play minesweeper</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, or <span class="text-primary">games play minesweeper</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1648,7 +1648,7 @@
                     ? window.PortfolioGames.listGames().find((g) => g.id === canonicalId)
                     : null;
                   const label = openedGame ? openedGame.name : canonicalId;
-                  const hint = canonicalId === "syntax-sprint"
+                  const hint = canonicalId === "code-sprint"
                     ? "Type the code in the panel to play."
                     : canonicalId === "minesweeper"
                       ? "Click to reveal, right-click to flag."
@@ -2217,7 +2217,7 @@
             : `<div style="padding:16px;color:#ff6b8a;font-family:monospace;">Game engine not loaded.</div>`;
           const gameHint = gameName === "minesweeper"
             ? "click to reveal · right-click to flag"
-            : (gameName === "syntax-sprint" ? "type to play · 60s" : "keyboard controls active");
+            : (gameName === "code-sprint" ? "type to play · 60s" : "keyboard controls active");
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">

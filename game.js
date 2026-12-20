@@ -832,7 +832,7 @@
       finishedAt: null,
       tickId: null,
       lastResult: null,
-      bestWpm: loadBestScore("syntax-sprint"),
+      bestWpm: loadBestScore("code-sprint", "portfolio.syntax-sprint.bestScore"),
     };
   }
 
@@ -922,10 +922,10 @@
     state.finishedAt = Math.min(Date.now(), state.endsAt || Date.now());
     state.lastResult = sprintStats(state, state.finishedAt);
     if (typeof state.bestWpm !== "number")
-      state.bestWpm = loadBestScore("syntax-sprint");
+      state.bestWpm = loadBestScore("code-sprint", "portfolio.syntax-sprint.bestScore");
     if (state.lastResult.wpm > (state.bestWpm || 0)) {
       state.bestWpm = state.lastResult.wpm;
-      saveBestScore("syntax-sprint", state.bestWpm);
+      saveBestScore("code-sprint", state.bestWpm);
     }
     state.lastResult.bestWpm = state.bestWpm || 0;
     stopSprintTick(state);
@@ -1026,7 +1026,7 @@
     );
     var header =
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">' +
-      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">SYNTAX SPRINT</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/syntax-sprint</span></div>' +
+      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">CODE SPRINT</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/code-sprint</span></div>' +
       '<div style="font-size:12px;color:#8b98a8;">60s coding typing test</div>' +
       "</div>";
 
@@ -1037,7 +1037,7 @@
         header +
         '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,3vw,24px);">' +
         '<div style="width:100%;max-width:720px;text-align:center;display:flex;flex-direction:column;gap:14px;">' +
-        '<div style="font-size:clamp(22px,5vw,34px);font-weight:800;color:#38f9d7;letter-spacing:1px;">SYNTAX SPRINT</div>' +
+        '<div style="font-size:clamp(22px,5vw,34px);font-weight:800;color:#38f9d7;letter-spacing:1px;">CODE SPRINT</div>' +
         '<div style="color:#a9b6c6;font-size:13px;line-height:1.6;">How fast can you code? You have exactly <span style="color:#ffd866;">60 seconds</span>. Languages are randomly picked from Python, TypeScript, Golang, Rust, and PHP.</div>' +
         '<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;">' +
         ["Python", "TypeScript", "Golang", "Rust", "PHP"]
@@ -1066,7 +1066,7 @@
               "</span></div>"
             : "") +
         '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">' +
-        '<button type="button" data-game-action="start" style="min-width:150px;min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 14px JetBrains Mono,monospace;cursor:pointer;">Start sprint</button>' +
+        '<button type="button" data-game-action="start" style="min-width:150px;min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 14px JetBrains Mono,monospace;cursor:pointer;">Start</button>' +
         "</div>" +
         '<div style="color:#6f7c8d;font-size:11px;line-height:1.6;">Tip: type the code exactly as shown. Press <span style="color:#38f9d7;">Skip</span> if you are stuck. Accuracy and KPM/WPM are calculated from correct characters.</div>' +
         "</div>" +
@@ -1095,7 +1095,7 @@
         header +
         '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,3vw,24px);">' +
         '<div style="width:100%;max-width:640px;display:flex;flex-direction:column;gap:14px;text-align:center;">' +
-        '<div style="font-size:clamp(22px,5vw,32px);font-weight:800;color:#a6e22e;">SPRINT COMPLETE</div>' +
+        '<div style="font-size:clamp(22px,5vw,32px);font-weight:800;color:#a6e22e;">CODE SPRINT COMPLETE</div>' +
         '<div style="font-size:12px;color:#8b98a8;">' +
         (state.completed.length >= state.snippets.length
           ? result.completed >= state.snippets.length
@@ -1815,10 +1815,10 @@
           command: "games play tetris",
         },
         {
-          id: "syntax-sprint",
-          name: "Syntax Sprint",
+          id: "code-sprint",
+          name: "Code Sprint",
           desc: "60-second coding typing test with random snippets",
-          command: "games play syntax-sprint",
+          command: "games play code-sprint",
         },
         {
           id: "minesweeper",
@@ -1837,16 +1837,10 @@
         ensureTetrisState(tab);
         return { ok: true };
       }
-      if (
-        id === "syntax-sprint" ||
-        id === "syntaxsprint" ||
-        id === "sprint" ||
-        id === "typing" ||
-        id === "code"
-      ) {
+      if (id === "code-sprint" || id === "codesprint" || id === "syntax-sprint" || id === "syntaxsprint" || id === "sprint" || id === "typing" || id === "code") {
         tab.kind = "game";
-        tab.gameId = "syntax-sprint";
-        tab.title = "syntax-sprint";
+        tab.gameId = "code-sprint";
+        tab.title = "code-sprint";
         ensureSprintState(tab);
         return { ok: true };
       }
@@ -1863,17 +1857,17 @@
       if (!tab)
         return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
       if (tab.gameId === "tetris") return renderTetris(tab);
-      if (tab.gameId === "syntax-sprint") return renderSprint(tab);
+      if (tab.gameId === "code-sprint") return renderSprint(tab);
       if (tab.gameId === "minesweeper") return renderMinesweeper(tab);
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
-      if (!tab || tab.gameId !== "syntax-sprint") return false;
+      if (!tab || tab.gameId !== "code-sprint") return false;
       return handleSprintInput(tab, value, helpers);
     },
     updateHud: function (tab) {
       if (!tab) return;
-      if (tab.gameId === "syntax-sprint") updateSprintHud(tab);
+      if (tab.gameId === "code-sprint") updateSprintHud(tab);
       else if (tab.gameId === "minesweeper") updateMineHud(tab);
     },
     handleAction: function (tab, action, helpers, payload) {
@@ -1887,7 +1881,7 @@
           helpers.render();
         return handled;
       }
-      if (tab.gameId === "syntax-sprint")
+      if (tab.gameId === "code-sprint")
         return doSprintAction(tab, action, helpers);
       if (tab.gameId === "minesweeper")
         return doMineAction(tab, action, helpers, payload);
@@ -1912,7 +1906,7 @@
         if (handled) e.preventDefault();
         return handled;
       }
-      if (tab.gameId === "syntax-sprint") {
+      if (tab.gameId === "code-sprint") {
         var inInput =
           e.target && e.target.closest && e.target.closest("[data-game-input]");
         if (inInput) return false;
