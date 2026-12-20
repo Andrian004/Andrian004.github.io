@@ -760,9 +760,9 @@
       "interface User { id: number; name: string; email?: string }\n\nconst emails = (users: User[]): string[] =>\n  users\n    .filter((user): user is User & { email: string } => Boolean(user.email))\n    .map((user) => user.email);",
     ],
     golang: [
-      'package main\n\nimport "fmt"\n\nfunc factorial(n int) int {\n\tif n <= 1 {\n\t\treturn 1\n\t}\n\treturn n * factorial(n-1)\n}\n\nfunc main() {\n\tfmt.Println(factorial(5))\n}',
-      "func reverse[T any](values []T) []T {\n\tout := make([]T, len(values))\n\tfor i, value := range values {\n\t\tout[len(values)-1-i] = value\n\t}\n\treturn out\n}",
-      "type Cache[K comparable, V any] struct {\n\tmu sync.RWMutex\n\tdata map[K]V\n}\n\nfunc (c *Cache[K, V]) Get(key K) (V, bool) {\n\tc.mu.RLock()\n\tdefer c.mu.RUnlock()\n\tvalue, ok := c.data[key]\n\treturn value, ok\n}",
+      'package main\n\nimport "fmt"\n\nfunc factorial(n int) int {\n    if n <= 1 {\n        return 1\n    }\n    return n * factorial(n-1)\n}\n\nfunc main() {\n    fmt.Println(factorial(5))\n}',
+      "func reverse[T any](values []T) []T {\n    out := make([]T, len(values))\n    for i, value := range values {\n        out[len(values)-1-i] = value\n    }\n    return out\n}",
+      "type Cache[K comparable, V any] struct {\n    mu sync.RWMutex\n    data map[K]V\n}\n\nfunc (c *Cache[K, V]) Get(key K) (V, bool) {\n    c.mu.RLock()\n    defer c.mu.RUnlock()\n    value, ok := c.data[key]\n    return value, ok\n}",
     ],
     rust: [
       "fn fibonacci(n: u32) -> u64 {\n    let (mut a, mut b) = (0, 1);\n    for _ in 0..n {\n        let next = a + b;\n        a = b;\n        b = next;\n    }\n    a\n}",
@@ -832,7 +832,10 @@
       finishedAt: null,
       tickId: null,
       lastResult: null,
-      bestWpm: loadBestScore("code-sprint", "portfolio.syntax-sprint.bestScore"),
+      bestWpm: loadBestScore(
+        "code-sprint",
+        "portfolio.syntax-sprint.bestScore",
+      ),
     };
   }
 
@@ -922,7 +925,10 @@
     state.finishedAt = Math.min(Date.now(), state.endsAt || Date.now());
     state.lastResult = sprintStats(state, state.finishedAt);
     if (typeof state.bestWpm !== "number")
-      state.bestWpm = loadBestScore("code-sprint", "portfolio.syntax-sprint.bestScore");
+      state.bestWpm = loadBestScore(
+        "code-sprint",
+        "portfolio.syntax-sprint.bestScore",
+      );
     if (state.lastResult.wpm > (state.bestWpm || 0)) {
       state.bestWpm = state.lastResult.wpm;
       saveBestScore("code-sprint", state.bestWpm);
@@ -1837,7 +1843,15 @@
         ensureTetrisState(tab);
         return { ok: true };
       }
-      if (id === "code-sprint" || id === "codesprint" || id === "syntax-sprint" || id === "syntaxsprint" || id === "sprint" || id === "typing" || id === "code") {
+      if (
+        id === "code-sprint" ||
+        id === "codesprint" ||
+        id === "syntax-sprint" ||
+        id === "syntaxsprint" ||
+        id === "sprint" ||
+        id === "typing" ||
+        id === "code"
+      ) {
         tab.kind = "game";
         tab.gameId = "code-sprint";
         tab.title = "code-sprint";
