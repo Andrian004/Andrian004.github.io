@@ -743,7 +743,7 @@
   }
 
   // =========================================================================
-  // SYNTAX SPRINT — coding typing test
+  // CODE SPRINT — coding typing test
   // =========================================================================
 
   var SPRINT_DURATION_MS = 60 * 1000;
@@ -851,16 +851,28 @@
   function sprintCorrectChars(state) {
     var total = 0;
     for (var i = 0; i < state.completed.length; i++) {
-      total += state.completed[i].code.length;
+      var entry = state.completed[i];
+      if (!entry.skipped) total += entry.code.length;
     }
     // Count correctly typed chars of the in-progress snippet too, including
     // when time ran out mid-snippet so partial progress is not lost.
-    if (state.index < state.snippets.length) {
+    if (state.status !== "finished" && state.index < state.snippets.length) {
       var target = state.snippets[state.index].code;
-      var typed = state.typed;
+      var typed = state.typed || "";
       var limit = Math.min(target.length, typed.length);
       for (var j = 0; j < limit; j++) {
         if (target[j] === typed[j]) total++;
+      }
+    } else if (
+      state.status === "finished" &&
+      state._timedOutMidSnippet &&
+      state.index < state.snippets.length
+    ) {
+      var target2 = state.snippets[state.index].code;
+      var typed2 = state.typed || "";
+      var limit2 = Math.min(target2.length, typed2.length);
+      for (var k = 0; k < limit2; k++) {
+        if (target2[k] === typed2[k]) total++;
       }
     }
     return total;
@@ -871,24 +883,35 @@
     var elapsedMs = state.startedAt ? Math.max(1, now - state.startedAt) : 1;
     var minutes = elapsedMs / 60000;
     var correct = sprintCorrectChars(state);
+    // Typed chars denominator: completed (typed) snippets + current in-progress attempt.
+    // Skipped snippets do NOT contribute to typedTotal or correct.
     var typedTotal = 0;
-    if (state.index < state.snippets.length) {
-      typedTotal = state.typed.length;
-    }
     for (var i = 0; i < state.completed.length; i++) {
-      typedTotal += state.completed[i].code.length;
+      if (!state.completed[i].skipped)
+        typedTotal += state.completed[i].code.length;
+    }
+    var hasCurrentAttempt =
+      state.index < state.snippets.length &&
+      (state.status === "playing" || state._timedOutMidSnippet);
+    if (hasCurrentAttempt) {
+      typedTotal += (state.typed || "").length;
     }
     var wpm = Math.round(correct / 5 / minutes);
     var kpm = Math.round(correct / minutes);
     var accuracy =
-      typedTotal > 0 ? Math.round((correct / typedTotal) * 100) : 100;
+      typedTotal > 0 ? Math.round((correct / typedTotal) * 100) : 0;
     return {
       wpm: wpm,
       kpm: kpm,
       accuracy: accuracy,
       correct: correct,
       elapsedMs: elapsedMs,
-      completed: state.completed.length,
+      completed: state.completed.filter(function (e) {
+        return !e.skipped;
+      }).length,
+      skipped: state.completed.filter(function (e) {
+        return e.skipped;
+      }).length,
     };
   }
 
@@ -920,18 +943,26 @@
     state.endsAt = state.startedAt + SPRINT_DURATION_MS;
     state.finishedAt = null;
     state.lastResult = null;
+    state._timedOutMidSnippet = false;
     if (helpers && typeof helpers.render === "function") helpers.render();
   }
 
-  function advanceSprint(tab, helpers) {
+  function advanceSprint(tab, helpers, opts) {
     var state = ensureSprintState(tab);
+    var skipped = !!(opts && opts.skipped);
     var current = state.snippets[state.index];
     if (current) {
-      state.completed.push({ language: current.language, code: current.code });
+      state.completed.push({
+        language: current.language,
+        code: current.code,
+        skipped: skipped,
+      });
     }
     state.index++;
     state.typed = "";
+    state._timedOutMidSnippet = false;
     if (state.index >= state.snippets.length) {
+      // All snippets handled (typed or skipped) — end the run now.
       finishSprint(tab, helpers);
       return;
     }
@@ -948,6 +979,7 @@
       }
       if (Date.now() >= state.endsAt) {
         state.typed = normalizeTyped(state.typed);
+        state._timedOutMidSnippet = true;
         finishSprint(tab, helpers);
       } else {
         // Lightweight HUD update only — a full re-render would recreate the
@@ -1006,7 +1038,7 @@
         '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(12px,3vw,24px);">' +
         '<div style="width:100%;max-width:720px;text-align:center;display:flex;flex-direction:column;gap:14px;">' +
         '<div style="font-size:clamp(22px,5vw,34px);font-weight:800;color:#38f9d7;letter-spacing:1px;">SYNTAX SPRINT</div>' +
-        '<div style="color:#a9b6c6;font-size:13px;line-height:1.6;">Type real code from five random snippets. You have exactly <span style="color:#ffd866;">60 seconds</span>. Languages are randomly picked from Python, TypeScript, Golang, Rust, and PHP.</div>' +
+        '<div style="color:#a9b6c6;font-size:13px;line-height:1.6;">How fast can you code? You have exactly <span style="color:#ffd866;">60 seconds</span>. Languages are randomly picked from Python, TypeScript, Golang, Rust, and PHP.</div>' +
         '<div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;">' +
         ["Python", "TypeScript", "Golang", "Rust", "PHP"]
           .map(function (lang) {
@@ -1066,7 +1098,9 @@
         '<div style="font-size:clamp(22px,5vw,32px);font-weight:800;color:#a6e22e;">SPRINT COMPLETE</div>' +
         '<div style="font-size:12px;color:#8b98a8;">' +
         (state.completed.length >= state.snippets.length
-          ? "All snippets typed."
+          ? result.completed >= state.snippets.length
+            ? "All snippets completed."
+            : "Run finished."
           : "Time is up.") +
         "</div>" +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;">' +
@@ -1080,13 +1114,19 @@
         result.accuracy +
         "%</div></div>" +
         "</div>" +
-        '<div style="font-size:12px;color:#b8c4d3;">Correct characters: <span style="color:#ffd866;">' +
+        '<div style="font-size:12px;color:#b8c4d3;">Correct chars: <span style="color:#ffd866;">' +
         result.correct +
-        '</span> · Snippets: <span style="color:#d7dde5;">' +
+        '</span> · Completed: <span style="color:#d7dde5;">' +
         result.completed +
         "/" +
         state.snippets.length +
-        '</span> · Time: <span style="color:#d7dde5;">' +
+        "</span>" +
+        (result.skipped
+          ? ' · Skipped: <span style="color:#ffb86c;">' +
+            result.skipped +
+            "</span>"
+          : "") +
+        ' · Time: <span style="color:#d7dde5;">' +
         Math.round(result.elapsedMs / 1000) +
         's</span> · Best WPM: <span style="color:#7ee787;">' +
         (state.bestWpm || result.bestWpm || 0) +
@@ -1214,7 +1254,7 @@
     }
     if (action === "skip") {
       if (state.status !== "playing") return false;
-      advanceSprint(tab, helpers);
+      advanceSprint(tab, helpers, { skipped: true });
       return true;
     }
     return false;
