@@ -1810,6 +1810,997 @@
       "</div>"
     );
   }
+  // =========================================================================
+  // SUDOKU
+  // =========================================================================
+
+  var SUDOKU_CELLS = 81;
+  var SUDOKU_CLUES = 40;
+  var SUDOKU_HINTS = 3;
+  var SUDOKU_MAX_MISTAKES = 10; // 10 wrong entries = automatic game over
+  var SUDOKU_MASK = 0x1ff;
+  var sudokuPuzzleCache = {};
+
+  var SUDOKU_PEERS = (function () {
+    var peers = [];
+    for (var i = 0; i < SUDOKU_CELLS; i++) {
+      var seen = {},
+        list = [];
+      var r = Math.floor(i / 9),
+        c = i % 9;
+      var band = Math.floor(r / 3),
+        stack = Math.floor(c / 3);
+      for (var j = 0; j < SUDOKU_CELLS; j++) {
+        if (j === i || seen[j]) continue;
+        var jr = Math.floor(j / 9),
+          jc = j % 9;
+        if (
+          jr === r ||
+          jc === c ||
+          (Math.floor(jr / 3) === band && Math.floor(jc / 3) === stack)
+        ) {
+          seen[j] = 1;
+          list.push(j);
+        }
+      }
+      peers.push(list);
+    }
+    return peers;
+  })();
+
+  function sudokuRandomSeed() {
+    var n = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    return n || 1;
+  }
+
+  function normalizeSudokuSeed(seed) {
+    if (seed == null || seed === "") return sudokuRandomSeed();
+    var text = String(seed).trim();
+    var n = /^[0-9]+$/.test(text) ? Number(text) : parseInt(text, 16);
+    if (!Number.isFinite(n)) n = 0;
+    n = n >>> 0;
+    return n || 1;
+  }
+
+  function sudokuMulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function sudokuShuffle(arr, rand) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function sudokuGenerateSolution(rand) {
+    var base = [];
+    for (var r = 0; r < 9; r++)
+      for (var c = 0; c < 9; c++)
+        base.push(((r * 3 + Math.floor(r / 3) + c) % 9) + 1);
+
+    var rows = [];
+    var bands = sudokuShuffle([0, 1, 2], rand);
+    for (var b = 0; b < bands.length; b++) {
+      var rowGroup = sudokuShuffle(
+        [bands[b] * 3, bands[b] * 3 + 1, bands[b] * 3 + 2],
+        rand,
+      );
+      rows = rows.concat(rowGroup);
+    }
+    var cols = [];
+    var stacks = sudokuShuffle([0, 1, 2], rand);
+    for (var s = 0; s < stacks.length; s++) {
+      var colGroup = sudokuShuffle(
+        [stacks[s] * 3, stacks[s] * 3 + 1, stacks[s] * 3 + 2],
+        rand,
+      );
+      cols = cols.concat(colGroup);
+    }
+    var digits = sudokuShuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rand);
+
+    var grid = [];
+    for (var i = 0; i < SUDOKU_CELLS; i++) {
+      var rr = Math.floor(i / 9),
+        cc = i % 9;
+      grid.push(digits[base[rows[rr] * 9 + cols[cc]] - 1]);
+    }
+    return grid;
+  }
+
+  function sudokuBitCount(x) {
+    var n = 0;
+    while (x) {
+      x &= x - 1;
+      n++;
+    }
+    return n;
+  }
+
+  function sudokuCountSolutions(grid, limit) {
+    var work = grid.slice();
+    var rowMasks = new Array(9).fill(0);
+    var colMasks = new Array(9).fill(0);
+    var boxMasks = new Array(9).fill(0);
+
+    for (var i = 0; i < SUDOKU_CELLS; i++) {
+      var v = work[i];
+      if (!v) continue;
+      var r = Math.floor(i / 9),
+        c = i % 9,
+        b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+      var bit = 1 << (v - 1);
+      if (rowMasks[r] & bit || colMasks[c] & bit || boxMasks[b] & bit) return 0;
+      rowMasks[r] |= bit;
+      colMasks[c] |= bit;
+      boxMasks[b] |= bit;
+    }
+
+    function search() {
+      var best = -1,
+        bestMask = 0,
+        bestCount = 10;
+      for (var k = 0; k < SUDOKU_CELLS; k++) {
+        if (work[k]) continue;
+        var kr = Math.floor(k / 9),
+          kc = k % 9,
+          kb = Math.floor(kr / 3) * 3 + Math.floor(kc / 3);
+        var mask = SUDOKU_MASK & ~(rowMasks[kr] | colMasks[kc] | boxMasks[kb]);
+        var count = sudokuBitCount(mask);
+        if (count === 0) return 0;
+        if (count < bestCount) {
+          bestCount = count;
+          best = k;
+          bestMask = mask;
+          if (count === 1) break;
+        }
+      }
+      if (best === -1) return 1;
+
+      var br = Math.floor(best / 9),
+        bc = best % 9,
+        bb = Math.floor(br / 3) * 3 + Math.floor(bc / 3);
+      var total = 0;
+      for (var d = 1; d <= 9; d++) {
+        var dBit = 1 << (d - 1);
+        if (!(bestMask & dBit)) continue;
+        work[best] = d;
+        rowMasks[br] |= dBit;
+        colMasks[bc] |= dBit;
+        boxMasks[bb] |= dBit;
+        total += search();
+        work[best] = 0;
+        rowMasks[br] &= ~dBit;
+        colMasks[bc] &= ~dBit;
+        boxMasks[bb] &= ~dBit;
+        if (total >= limit) break;
+      }
+      return total;
+    }
+    return search();
+  }
+
+  function buildSudokuPuzzle(seed) {
+    var rand = sudokuMulberry32(seed);
+    var solution = sudokuGenerateSolution(rand);
+    var puzzle = solution.slice();
+    var order = [];
+    for (var i = 0; i < SUDOKU_CELLS; i++) order.push(i);
+    sudokuShuffle(order, rand);
+
+    var clues = SUDOKU_CELLS;
+    for (var k = 0; k < order.length && clues > SUDOKU_CLUES; k++) {
+      var idx = order[k];
+      var before = puzzle[idx];
+      puzzle[idx] = 0;
+      if (sudokuCountSolutions(puzzle, 2) !== 1) puzzle[idx] = before;
+      else clues--;
+    }
+    return { solution: solution, puzzle: puzzle, clues: clues };
+  }
+
+  function getSudokuPuzzle(seed) {
+    var key = String(seed);
+    if (!sudokuPuzzleCache[key]) {
+      sudokuPuzzleCache[key] = buildSudokuPuzzle(seed);
+      var keys = Object.keys(sudokuPuzzleCache);
+      if (keys.length > 12) delete sudokuPuzzleCache[keys[0]];
+    }
+    return sudokuPuzzleCache[key];
+  }
+
+  function createSudokuState(seed) {
+    var resolvedSeed = normalizeSudokuSeed(seed);
+    var generated = getSudokuPuzzle(resolvedSeed);
+    var notes = [];
+    var given = [];
+    for (var i = 0; i < SUDOKU_CELLS; i++) {
+      notes.push([]);
+      given.push(generated.puzzle[i] > 0);
+    }
+    return {
+      seed: resolvedSeed,
+      puzzle: generated.puzzle.slice(),
+      solution: generated.solution.slice(),
+      given: given,
+      values: generated.puzzle.slice(),
+      notes: notes,
+      selected: null,
+      notesMode: false,
+      hintsLeft: SUDOKU_HINTS,
+      hintsUsed: [],
+      mistakes: 0,
+      streak: 0,
+      bestStreak: 0,
+      score: 0,
+      status: "ready", // ready | playing | won
+      startedAt: null,
+      endedAt: null,
+      elapsedMs: 0,
+      tickId: null,
+      history: [],
+      message: "",
+      bestScore: loadBestScore("sudoku"),
+      lastResult: null,
+    };
+  }
+
+  function ensureSudokuState(tab) {
+    if (!tab.sudokuState) tab.sudokuState = createSudokuState();
+    return tab.sudokuState;
+  }
+
+  function stopSudokuTick(state) {
+    if (state.tickId) {
+      clearInterval(state.tickId);
+      state.tickId = null;
+    }
+  }
+
+  function sudokuElapsedMs(state) {
+    if (state.status === "playing" && state.startedAt)
+      return Date.now() - state.startedAt;
+    if (state.status === "won" && state.startedAt)
+      return (state.endedAt || Date.now()) - state.startedAt;
+    return state.elapsedMs || 0;
+  }
+
+  function sudokuFormatTime(ms) {
+    var total = Math.max(0, Math.floor((ms || 0) / 1000)),
+      m = Math.floor(total / 60),
+      sec = total % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+
+  function sudokuMultiplier(streak) {
+    return 1 + Math.min(4, Math.max(0, streak - 1));
+  }
+
+  function sudokuPushHistory(state) {
+    state.history.push({
+      values: state.values.slice(),
+      notes: state.notes.map(function (a) {
+        return a.slice();
+      }),
+      score: state.score,
+      streak: state.streak,
+      bestStreak: state.bestStreak,
+      mistakes: state.mistakes,
+      hintsLeft: state.hintsLeft,
+      hintsUsed: state.hintsUsed.slice(),
+      selected: state.selected,
+      message: state.message,
+    });
+    if (state.history.length > 120) state.history.shift();
+  }
+
+  function sudokuRemoveNote(state, i, n) {
+    var arr = state.notes[i],
+      pos = arr.indexOf(n);
+    if (pos >= 0) arr.splice(pos, 1);
+  }
+
+  function sudokuIsLocked(state, i) {
+    return state.given[i] || state.hintsUsed.indexOf(i) >= 0;
+  }
+
+  function sudokuClearPeerNotes(state, i, n) {
+    var peers = SUDOKU_PEERS[i];
+    for (var k = 0; k < peers.length; k++) sudokuRemoveNote(state, peers[k], n);
+  }
+
+  function sudokuRemaining(state, n) {
+    var count = 0;
+    for (var i = 0; i < SUDOKU_CELLS; i++)
+      if (state.values[i] === n && state.values[i] === state.solution[i])
+        count++;
+    return 9 - count;
+  }
+
+  function isSudokuSolved(state) {
+    for (var i = 0; i < SUDOKU_CELLS; i++)
+      if (state.values[i] !== state.solution[i]) return false;
+    return true;
+  }
+
+  function finishSudoku(tab, helpers) {
+    var state = ensureSudokuState(tab);
+    if (state.status !== "playing") return;
+    stopSudokuTick(state);
+    state.endedAt = Date.now();
+    state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
+    state.status = "won";
+
+    var elapsedSec = state.elapsedMs / 1000;
+    var speedBonus = Math.max(0, 1200 - Math.floor(elapsedSec) * 5);
+    var cleanBonus = state.mistakes === 0 ? 500 : 0;
+    var hintBonus = state.hintsLeft === SUDOKU_HINTS ? 300 : 0;
+    var isNewBest =
+      state.score + speedBonus + cleanBonus + hintBonus > state.bestScore;
+    state.score += speedBonus + cleanBonus + hintBonus;
+    state.lastResult = {
+      score: state.score,
+      elapsedMs: state.elapsedMs,
+      mistakes: state.mistakes,
+      hintsLeft: state.hintsLeft,
+      bestStreak: state.bestStreak,
+      newBest: isNewBest,
+    };
+    if (isNewBest) {
+      state.bestScore = state.score;
+      saveBestScore("sudoku", state.score);
+    }
+    state.message = "Grid decoded! Final score " + state.score + ".";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function loseSudoku(tab, helpers) {
+    var state = ensureSudokuState(tab);
+    if (state.status !== "playing") return;
+    stopSudokuTick(state);
+    state.endedAt = Date.now();
+    state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
+    state.status = "lost";
+    state.lastResult = {
+      score: state.score,
+      elapsedMs: state.elapsedMs,
+      mistakes: state.mistakes,
+      hintsLeft: state.hintsLeft,
+      bestStreak: state.bestStreak,
+      lost: true,
+    };
+    state.message =
+      "Signal lost — " +
+      state.mistakes +
+      "/" +
+      SUDOKU_MAX_MISTAKES +
+      " misses.";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function startSudokuGame(tab, helpers, seed) {
+    var best =
+      (tab.sudokuState && tab.sudokuState.bestScore) || loadBestScore("sudoku");
+    tab.sudokuState = createSudokuState(seed);
+    tab.sudokuState.bestScore = best;
+    var state = tab.sudokuState;
+    state.status = "playing";
+    state.startedAt = Date.now();
+    state.message =
+      "Grid online. " +
+      SUDOKU_HINTS +
+      " hints · " +
+      SUDOKU_MAX_MISTAKES +
+      " misses allowed.";
+    startSudokuTick(tab);
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function startSudokuTick(tab) {
+    var state = ensureSudokuState(tab);
+    stopSudokuTick(state);
+    state.tickId = setInterval(function () {
+      if (state.status !== "playing") {
+        stopSudokuTick(state);
+        return;
+      }
+      updateSudokuHud(tab);
+    }, 500);
+  }
+
+  function placeSudokuNumber(tab, n, helpers) {
+    var state = ensureSudokuState(tab);
+    if (state.status !== "playing") return false;
+    if (!Number.isInteger(n) || n < 1 || n > 9) return false;
+    if (state.selected == null) {
+      state.message = "Select a cell first.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    var i = state.selected;
+    if (sudokuIsLocked(state, i)) {
+      state.message = state.given[i]
+        ? "Given clues can't be changed."
+        : "Hint-revealed cells are locked.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (state.notesMode) {
+      if (state.values[i] !== 0) {
+        state.message = "Clear the cell before adding notes.";
+        if (helpers && typeof helpers.render === "function") helpers.render();
+        return true;
+      }
+      var arr = state.notes[i];
+      var had = arr.indexOf(n) >= 0;
+      sudokuPushHistory(state);
+      if (had) sudokuRemoveNote(state, i, n);
+      else {
+        arr.push(n);
+        arr.sort();
+      }
+      state.message = had ? "Note " + n + " removed." : "Note " + n + " added.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (state.values[i] === n) return false;
+
+    sudokuPushHistory(state);
+    state.values[i] = n;
+    state.notes[i] = [];
+    if (n === state.solution[i]) {
+      state.streak++;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+      var gained = 100 + (sudokuMultiplier(state.streak) - 1) * 40;
+      state.score += gained;
+      sudokuClearPeerNotes(state, i, n);
+      state.message =
+        "Correct +" +
+        gained +
+        (state.streak > 1 ? " · combo x" + sudokuMultiplier(state.streak) : "");
+      if (isSudokuSolved(state)) finishSudoku(tab, helpers);
+      else if (helpers && typeof helpers.render === "function")
+        helpers.render();
+    } else {
+      state.mistakes++;
+      state.streak = 0;
+      state.score = Math.max(0, state.score - 80);
+      state.message =
+        "Signal mismatch · -80 · misses " +
+        state.mistakes +
+        "/" +
+        SUDOKU_MAX_MISTAKES;
+      if (state.mistakes >= SUDOKU_MAX_MISTAKES) loseSudoku(tab, helpers);
+      else if (helpers && typeof helpers.render === "function")
+        helpers.render();
+    }
+    return true;
+  }
+
+  function sudokuHintCell(state) {
+    var i;
+    for (i = 0; i < SUDOKU_CELLS; i++)
+      if (!state.given[i] && state.values[i] !== state.solution[i]) return i;
+    return -1;
+  }
+
+  function useSudokuHint(tab, helpers) {
+    var state = ensureSudokuState(tab);
+    if (state.status !== "playing") return false;
+    if (state.hintsLeft <= 0) {
+      state.message = "No hints left — the grid is yours.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    var i = state.selected;
+    if (i == null || state.given[i] || state.values[i] === state.solution[i])
+      i = sudokuHintCell(state);
+    if (i < 0) {
+      state.message = "Every cell already matches the solution.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+
+    // Hints are permanent: clear undo history so an older snapshot cannot
+    // restore the consumed hint (or reveal the cell again for free).
+    state.history = [];
+    state.values[i] = state.solution[i];
+    state.notes[i] = [];
+    state.hintsLeft--;
+    state.hintsUsed.push(i);
+    state.streak = 0;
+    state.score = Math.max(0, state.score - 200);
+    state.selected = i;
+    state.message =
+      "Hint decoded · -200 · " +
+      state.hintsLeft +
+      " hint(s) left · cell locked · undo locked";
+    sudokuClearPeerNotes(state, i, state.solution[i]);
+    if (isSudokuSolved(state)) finishSudoku(tab, helpers);
+    else if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function doSudokuAction(tab, action, helpers, payload) {
+    var state = ensureSudokuState(tab);
+    var render = function () {
+      if (helpers && typeof helpers.render === "function") helpers.render();
+    };
+
+    if (action === "start" || action === "new-puzzle") {
+      startSudokuGame(tab, helpers, payload && payload.seed);
+      return true;
+    }
+    if (action === "replay") {
+      startSudokuGame(tab, helpers, state.seed);
+      return true;
+    }
+    if (action === "quit") {
+      stopSudokuTick(state);
+      tab.sudokuState = createSudokuState();
+      render();
+      return true;
+    }
+    if (state.status !== "playing") return false;
+
+    if (action === "select" && payload) {
+      var i = Number(payload.i);
+      if (!Number.isInteger(i) || i < 0 || i >= SUDOKU_CELLS) return false;
+      state.selected = i;
+      state.message = state.given[i]
+        ? "Given clue locked in."
+        : state.hintsUsed.indexOf(i) >= 0
+          ? "Hint-revealed cell locked."
+          : state.values[i]
+            ? "Cell selected · Backspace erases."
+            : "Cell selected · enter a number or note.";
+      render();
+      return true;
+    }
+    if (action === "number")
+      return placeSudokuNumber(tab, Number(payload && payload.n), helpers);
+    if (action === "erase") {
+      if (state.selected == null) {
+        state.message = "Select a cell first.";
+        render();
+        return true;
+      }
+      var eraseIdx = state.selected;
+      if (sudokuIsLocked(state, eraseIdx)) {
+        state.message = state.given[eraseIdx]
+          ? "Given clues can't be changed."
+          : "Hint-revealed cells are locked.";
+        render();
+        return true;
+      }
+      sudokuPushHistory(state);
+      state.values[eraseIdx] = 0;
+      state.notes[eraseIdx] = [];
+      state.message = "Cell cleared.";
+      render();
+      return true;
+    }
+    if (action === "notes") {
+      state.notesMode = !state.notesMode;
+      state.message = state.notesMode
+        ? "Notes mode ON · numbers become pencil marks."
+        : "Notes mode OFF · numbers are answers.";
+      render();
+      return true;
+    }
+    if (action === "undo") {
+      var snap = state.history.pop();
+      if (!snap) {
+        state.message = "Nothing to undo.";
+        render();
+        return true;
+      }
+      state.values = snap.values;
+      state.notes = snap.notes;
+      state.score = snap.score;
+      state.streak = snap.streak;
+      state.bestStreak = snap.bestStreak;
+      state.mistakes = snap.mistakes;
+      state.hintsLeft = snap.hintsLeft;
+      state.hintsUsed = snap.hintsUsed;
+      state.selected = snap.selected;
+      state.message = "Last move undone.";
+      render();
+      return true;
+    }
+    if (action === "hint") return useSudokuHint(tab, helpers);
+    return false;
+  }
+
+  function moveSudokuSelection(tab, dr, dc, helpers) {
+    var state = ensureSudokuState(tab);
+    if (state.status !== "playing") return false;
+    var cur = state.selected;
+    var r = cur == null ? 0 : Math.floor(cur / 9);
+    var c = cur == null ? 0 : cur % 9;
+    r = Math.max(0, Math.min(8, r + dr));
+    c = Math.max(0, Math.min(8, c + dc));
+    state.selected = r * 9 + c;
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function updateSudokuHud(tab) {
+    var state = tab && tab.sudokuState;
+    if (!state) return;
+    var root = document.querySelector("[data-game-root]");
+    if (!root) return;
+    var timeEl = root.querySelector('[data-game-hud="sudoku-time"]');
+    var scoreEl = root.querySelector('[data-game-hud="sudoku-score"]');
+    var comboEl = root.querySelector('[data-game-hud="sudoku-combo"]');
+    if (timeEl) timeEl.textContent = sudokuFormatTime(sudokuElapsedMs(state));
+    if (scoreEl) scoreEl.textContent = String(state.score);
+    if (comboEl) comboEl.textContent = "x" + sudokuMultiplier(state.streak);
+  }
+
+  function renderSudokuNotes(notes) {
+    var html =
+      '<span style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;font-size:clamp(7px,1.5vw,10px);line-height:1;color:#7f8fa4;font-weight:600;">';
+    for (var d = 1; d <= 9; d++)
+      html +=
+        '<span style="display:flex;align-items:center;justify-content:center;">' +
+        (notes.indexOf(d) >= 0 ? d : "") +
+        "</span>";
+    return html + "</span>";
+  }
+
+  function renderSudokuBoard(state) {
+    var sel = state.selected;
+    var selR = sel == null ? -1 : Math.floor(sel / 9);
+    var selC = sel == null ? -1 : sel % 9;
+    var selB =
+      sel == null ? -1 : Math.floor(selR / 3) * 3 + Math.floor(selC / 3);
+    var selVal = sel == null ? 0 : state.values[sel];
+    var html = "";
+
+    for (var i = 0; i < SUDOKU_CELLS; i++) {
+      var r = Math.floor(i / 9),
+        c = i % 9,
+        b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+      var value = state.values[i];
+      var isGiven = state.given[i];
+      var isSelected = i === sel;
+      var isPeer = sel != null && (r === selR || c === selC || b === selB);
+      var isSame = selVal > 0 && value === selVal;
+      var isHinted = state.hintsUsed.indexOf(i) >= 0;
+      var isWrong = !isGiven && value > 0 && value !== state.solution[i];
+
+      var bg = "#161e28",
+        color = "#8b98a8",
+        border = "1px solid #25313f",
+        extra = "";
+      if (isPeer) bg = "#1b2b37";
+      if (isSame) {
+        bg = "#223846";
+        color = "#ffd866";
+      }
+      if (isHinted) {
+        bg = "#2b2513";
+        border = "1px solid #8a6a2a";
+      }
+      if (isGiven) {
+        bg = "#111821";
+        color = "#c8d3df";
+      }
+      if (isWrong) {
+        bg = "#371a24";
+        color = "#ff6b8a";
+      }
+      if (c === 2 || c === 5) extra += "border-right:2px solid #3a4959;";
+      if (r === 2 || r === 5) extra += "border-bottom:2px solid #3a4959;";
+      var outline = isSelected
+        ? "outline:2px solid #38f9d7;outline-offset:-2px;"
+        : "";
+
+      var content = value > 0 ? String(value) : "";
+      if (!content && state.notes[i].length)
+        content = renderSudokuNotes(state.notes[i]);
+
+      html +=
+        '<button type="button" data-sudoku-cell="1" data-i="' +
+        i +
+        '" style="width:var(--scell);height:var(--scell);min-width:var(--scell);min-height:var(--scell);padding:0;margin:0;background:' +
+        bg +
+        ";color:" +
+        color +
+        ";border:" +
+        border +
+        ";" +
+        extra +
+        outline +
+        "border-radius:2px;font:700 clamp(14px,3vw,22px) JetBrains Mono,monospace;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;" +
+        (isGiven ? "font-weight:800;" : "") +
+        '">' +
+        content +
+        "</button>";
+    }
+    return (
+      '<div data-sudoku-board style="display:grid;grid-template-columns:repeat(9,var(--scell));gap:1px;padding:clamp(5px,1vw,8px);background:#0b0f14;border:1px solid #2a3340;border-radius:8px;width:max-content;max-width:100%;user-select:none;-webkit-user-select:none;">' +
+      html +
+      "</div>"
+    );
+  }
+
+  function sudokuToolButton(action, label, enabled, accent) {
+    var bg = accent
+      ? enabled
+        ? "#132326"
+        : "#10171d"
+      : enabled
+        ? "#18212b"
+        : "#10171d";
+    var color = accent
+      ? enabled
+        ? "#7ff3ea"
+        : "#55606f"
+      : enabled
+        ? "#d7dde5"
+        : "#55606f";
+    var border = enabled ? (accent ? "#2f6f73" : "#344253") : "#24303c";
+    return (
+      '<button type="button" data-game-action="' +
+      action +
+      '"' +
+      (enabled ? "" : " disabled") +
+      ' style="min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid ' +
+      border +
+      ";background:" +
+      bg +
+      ";color:" +
+      color +
+      ";font:700 12px JetBrains Mono,monospace;cursor:" +
+      (enabled ? "pointer" : "not-allowed") +
+      ';">' +
+      label +
+      "</button>"
+    );
+  }
+
+  function renderSudokuPad(state) {
+    var html = "";
+    for (var n = 1; n <= 9; n++) {
+      var left = sudokuRemaining(state, n);
+      var disabled = left === 0 || state.status !== "playing";
+      html +=
+        '<button type="button" data-game-action="number" data-n="' +
+        n +
+        '"' +
+        (disabled ? " disabled" : "") +
+        ' style="flex:1 1 52px;min-width:52px;min-height:46px;padding:6px;border-radius:8px;border:1px solid ' +
+        (disabled ? "#24303c" : "#344253") +
+        ";background:#18212b;color:" +
+        (disabled ? "#55606f" : "#d7dde5") +
+        ";font:700 16px JetBrains Mono,monospace;cursor:" +
+        (disabled ? "not-allowed" : "pointer") +
+        ';"><div>' +
+        n +
+        '</div><div style="font-size:9px;color:#8b98a8;font-weight:500;">' +
+        left +
+        " left</div></button>";
+    }
+    return (
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:8px;">NUMBER PAD <span style="color:#55606f;">' +
+      (state.notesMode ? "· notes on" : "· answers") +
+      "</span></div>" +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+      html +
+      "</div></div>"
+    );
+  }
+
+  function renderSudoku(tab) {
+    var state = ensureSudokuState(tab);
+    var elapsed = sudokuElapsedMs(state);
+    var playing = state.status === "playing";
+    var statusLabel =
+      {
+        ready: '<span style="color:#ffd866;">READY</span>',
+        playing: '<span style="color:#a6e22e;">DECODING</span>',
+        won: '<span style="color:#7ee787;">DECODED</span>',
+        lost: '<span style="color:#ff6b8a;">SIGNAL LOST</span>',
+      }[state.status] || state.status;
+    var blankCount = 0;
+    for (var q = 0; q < SUDOKU_CELLS; q++) if (!state.given[q]) blankCount++;
+    var hintsVisual = "";
+    for (var h = 0; h < SUDOKU_HINTS; h++)
+      hintsVisual +=
+        '<span style="color:' +
+        (h < state.hintsLeft ? "#ffd866" : "#3b4654") +
+        ';">●</span>';
+    var overlay = "";
+
+    if (state.status === "ready") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.84);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;max-width:100%;">' +
+        '<div style="color:#38f9d7;font-size:clamp(16px,4vw,22px);font-weight:800;letter-spacing:1px;margin-bottom:6px;">SUDOKU // SIGNAL GRID</div>' +
+        '<div style="color:#d7dde5;font-size:12px;margin-bottom:6px;">Medium · ' +
+        blankCount +
+        " cells to decode · unique solution</div>" +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">' +
+        SUDOKU_HINTS +
+        " hints only · " +
+        SUDOKU_MAX_MISTAKES +
+        " misses = game over · pencil notes<br>Combo scoring · hints lock cells &amp; undo · every grid has a replay seed</div>" +
+        '<div style="color:#ffd866;font-size:11px;margin-top:8px;">SEED #' +
+        state.seed +
+        "</div>" +
+        '<div style="margin-top:12px;"><button type="button" data-game-action="start" style="min-width:150px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Start decoding</button></div>' +
+        "</div></div>";
+    } else if (state.status === "won") {
+      var result = state.lastResult || {};
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.86);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;max-width:100%;">' +
+        '<div style="color:#7ee787;font-size:clamp(18px,4vw,24px);font-weight:800;margin-bottom:6px;">GRID DECODED</div>' +
+        '<div style="color:#d7dde5;font-size:13px;margin-bottom:6px;">Score <span style="color:#ffd866;font-weight:700;">' +
+        state.score +
+        "</span>" +
+        (result.newBest
+          ? ' <span style="color:#a6e22e;">NEW BEST</span>'
+          : "") +
+        "</div>" +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">Time ' +
+        sudokuFormatTime(state.elapsedMs) +
+        " · Mistakes " +
+        state.mistakes +
+        " · Hints left " +
+        state.hintsLeft +
+        "<br>Best streak " +
+        state.bestStreak +
+        " · Best score " +
+        state.bestScore +
+        "</div>" +
+        '<div style="color:#ffd866;font-size:11px;margin-top:6px;">SEED #' +
+        state.seed +
+        "</div>" +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+        '<button type="button" data-game-action="new-puzzle" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">New grid</button>' +
+        '<button type="button" data-game-action="replay" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #8a6a2a;background:#2b2513;color:#ffd866;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Replay seed</button>' +
+        '<button type="button" data-game-action="quit" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Quit</button>' +
+        "</div></div></div>";
+    } else if (state.status === "lost") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.88);border-radius:8px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;max-width:100%;">' +
+        '<div style="color:#ff6b8a;font-size:clamp(18px,4vw,24px);font-weight:800;margin-bottom:6px;">SIGNAL LOST</div>' +
+        '<div style="color:#d7dde5;font-size:12px;margin-bottom:6px;">Too many wrong entries — ' +
+        state.mistakes +
+        "/" +
+        SUDOKU_MAX_MISTAKES +
+        " misses.</div>" +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">Time ' +
+        sudokuFormatTime(state.elapsedMs) +
+        " · Score " +
+        state.score +
+        "<br>Hints left " +
+        state.hintsLeft +
+        " · Best combo streak " +
+        state.bestStreak +
+        "</div>" +
+        '<div style="color:#ffd866;font-size:11px;margin-top:6px;">SEED #' +
+        state.seed +
+        "</div>" +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+        '<button type="button" data-game-action="new-puzzle" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Try again</button>' +
+        '<button type="button" data-game-action="replay" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #8a6a2a;background:#2b2513;color:#ffd866;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Replay seed</button>' +
+        '<button type="button" data-game-action="quit" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Quit</button>' +
+        "</div></div></div>";
+    }
+
+    return (
+      '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;--scell:clamp(27px,calc((100vw - 90px)/12),54px);">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">' +
+      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">SUDOKU // SIGNAL GRID</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/sudoku</span></div>' +
+      '<div style="font-size:12px;color:#8b98a8;">Status: ' +
+      statusLabel +
+      "</div></div>" +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;">' +
+      '<div style="font-size:11px;color:#8b98a8;">TIME <span data-game-hud="sudoku-time" style="color:#ffd866;font-weight:700;">' +
+      sudokuFormatTime(elapsed) +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">SCORE <span data-game-hud="sudoku-score" style="color:#a6e22e;font-weight:700;">' +
+      state.score +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">BEST <span style="color:#7ee787;font-weight:700;">' +
+      (state.bestScore || 0) +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">HINTS <span style="font-weight:700;">' +
+      hintsVisual +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">MISSES <span style="color:#ff6b8a;font-weight:700;">' +
+      state.mistakes +
+      "/" +
+      SUDOKU_MAX_MISTAKES +
+      "</span></div>" +
+      '<div style="font-size:11px;color:#8b98a8;">COMBO <span data-game-hud="sudoku-combo" style="color:#38f9d7;font-weight:700;">x' +
+      sudokuMultiplier(state.streak) +
+      "</span></div></div>" +
+      '<div style="padding:6px 14px;background:#0d131a;border-bottom:1px solid #1f2a36;color:#8b98a8;font-size:11px;min-height:25px;">' +
+      (state.message || "Select a cell, then use the pad or your keyboard.") +
+      "</div>" +
+      '<div style="flex:1;min-height:0;display:flex;gap:14px;padding:clamp(10px,2vw,16px);align-items:flex-start;justify-content:center;overflow:auto;flex-wrap:wrap;align-content:flex-start;">' +
+      '<div style="position:relative;flex:0 0 auto;max-width:100%;margin-inline:auto;">' +
+      renderSudokuBoard(state) +
+      overlay +
+      "</div>" +
+      '<div style="flex:1 1 240px;min-width:min(240px,100%);max-width:360px;display:flex;flex-direction:column;gap:10px;margin-inline:auto;">' +
+      renderSudokuPad(state) +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:8px;">TOOLS</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">' +
+      sudokuToolButton(
+        "notes",
+        state.notesMode ? "Notes: ON" : "Notes: OFF",
+        playing,
+        false,
+      ) +
+      sudokuToolButton("erase", "Erase", playing, false) +
+      sudokuToolButton(
+        "undo",
+        "Undo",
+        playing && state.history.length > 0,
+        false,
+      ) +
+      sudokuToolButton(
+        "hint",
+        "Hint (" + state.hintsLeft + ")",
+        playing && state.hintsLeft > 0,
+        true,
+      ) +
+      "</div></div>" +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      sudokuToolButton("replay", "Replay seed", true, false) +
+      sudokuToolButton("new-puzzle", "New grid", true, false) +
+      sudokuToolButton("quit", "Quit", true, false) +
+      "</div>" +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">GRID INTEL</div>' +
+      '<div style="color:#ffb86c;font-size:13px;font-weight:700;">Medium · unique solution</div>' +
+      '<div style="color:#8b98a8;font-size:11px;margin-top:4px;">' +
+      (81 - blankCount) +
+      " given · " +
+      blankCount +
+      " blank · SEED #" +
+      state.seed +
+      "</div>" +
+      '<div style="color:#8b98a8;font-size:11px;margin-top:4px;">Hints: ' +
+      hintsVisual +
+      " (permanent) · Misses " +
+      state.mistakes +
+      "/" +
+      SUDOKU_MAX_MISTAKES +
+      " · Best combo streak " +
+      state.bestStreak +
+      "</div>" +
+      "</div>" +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">SHORTCUTS</div>' +
+      '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;">' +
+      '<div><span style="color:#38f9d7;">1–9</span> place / note · <span style="color:#38f9d7;">Arrows</span> move</div>' +
+      '<div><span style="color:#38f9d7;">N</span> notes · <span style="color:#38f9d7;">H</span> hint · <span style="color:#38f9d7;">U</span> undo</div>' +
+      '<div><span style="color:#38f9d7;">Backspace</span> erase · <span style="color:#38f9d7;">Enter</span> new grid</div>' +
+      "</div></div>" +
+      "</div></div></div>"
+    );
+  }
+
   // Public API used by index.html
   var api = {
     listGames: function () {
@@ -1831,6 +2822,12 @@
           name: "Minesweeper",
           desc: "Hard 16x16 minefield — clear it as fast as you can",
           command: "games play minesweeper",
+        },
+        {
+          id: "sudoku",
+          name: "Sudoku",
+          desc: "Medium puzzle — 3 locked hints, 3 misses = game over, combos",
+          command: "games play sudoku",
         },
       ];
     },
@@ -1865,6 +2862,13 @@
         ensureMineState(tab);
         return { ok: true };
       }
+      if (id === "sudoku" || id === "sudoku-game" || id === "su") {
+        tab.kind = "game";
+        tab.gameId = "sudoku";
+        tab.title = "sudoku";
+        ensureSudokuState(tab);
+        return { ok: true };
+      }
       return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
@@ -1873,6 +2877,7 @@
       if (tab.gameId === "tetris") return renderTetris(tab);
       if (tab.gameId === "code-sprint") return renderSprint(tab);
       if (tab.gameId === "minesweeper") return renderMinesweeper(tab);
+      if (tab.gameId === "sudoku") return renderSudoku(tab);
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
@@ -1883,6 +2888,7 @@
       if (!tab) return;
       if (tab.gameId === "code-sprint") updateSprintHud(tab);
       else if (tab.gameId === "minesweeper") updateMineHud(tab);
+      else if (tab.gameId === "sudoku") updateSudokuHud(tab);
     },
     handleAction: function (tab, action, helpers, payload) {
       if (!tab) return false;
@@ -1899,6 +2905,8 @@
         return doSprintAction(tab, action, helpers);
       if (tab.gameId === "minesweeper")
         return doMineAction(tab, action, helpers, payload);
+      if (tab.gameId === "sudoku")
+        return doSudokuAction(tab, action, helpers, payload);
       return false;
     },
     handleKey: function (tab, e, helpers) {
@@ -1959,6 +2967,73 @@
           return true;
         }
       }
+      if (tab.gameId === "sudoku") {
+        var inTerminalInput =
+          e.target &&
+          e.target.closest &&
+          e.target.closest("[data-pane-input],[data-game-input]");
+        if (inTerminalInput) return false;
+        var sudokuState = ensureSudokuState(tab);
+        if (e.key === "Enter") {
+          if (
+            sudokuState.status === "ready" ||
+            sudokuState.status === "won" ||
+            sudokuState.status === "lost"
+          ) {
+            e.preventDefault();
+            api.handleAction(tab, "new-puzzle", helpers);
+            return true;
+          }
+          return false;
+        }
+        if (sudokuState.status !== "playing") return false;
+
+        var lowerKey = String(e.key).toLowerCase();
+        if (/^[1-9]$/.test(e.key)) {
+          e.preventDefault();
+          api.handleAction(tab, "number", helpers, { n: Number(e.key) });
+          return true;
+        }
+        if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+          e.preventDefault();
+          api.handleAction(tab, "erase", helpers);
+          return true;
+        }
+        if (lowerKey === "n") {
+          e.preventDefault();
+          api.handleAction(tab, "notes", helpers);
+          return true;
+        }
+        if (lowerKey === "h") {
+          e.preventDefault();
+          api.handleAction(tab, "hint", helpers);
+          return true;
+        }
+        if (
+          lowerKey === "u" ||
+          ((e.ctrlKey || e.metaKey) && lowerKey === "z")
+        ) {
+          e.preventDefault();
+          api.handleAction(tab, "undo", helpers);
+          return true;
+        }
+        if (lowerKey === "q") {
+          e.preventDefault();
+          api.handleAction(tab, "quit", helpers);
+          return true;
+        }
+        var arrowDelta = {
+          ArrowLeft: [0, -1],
+          ArrowRight: [0, 1],
+          ArrowUp: [-1, 0],
+          ArrowDown: [1, 0],
+        }[e.key];
+        if (arrowDelta) {
+          e.preventDefault();
+          moveSudokuSelection(tab, arrowDelta[0], arrowDelta[1], helpers);
+          return true;
+        }
+      }
       return false;
     },
     disposeTab: function (tab) {
@@ -1966,6 +3041,7 @@
       if (tab.gameState) stopTick(tab.gameState);
       if (tab.sprintState) stopSprintTick(tab.sprintState);
       if (tab.mineState) stopMineTick(tab.mineState);
+      if (tab.sudokuState) stopSudokuTick(tab.sudokuState);
     },
   };
 

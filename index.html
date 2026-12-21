@@ -1142,7 +1142,7 @@
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
-            desc: "Play a game (tetris, code-sprint, minesweeper)",
+            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku)",
           },
           { name: "exit", desc: "Close active pane or tab" },
         ];
@@ -1658,7 +1658,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, or <span class="text-primary">games play minesweeper</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, or <span class="text-primary">games play sudoku</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1680,7 +1680,9 @@
                       ? "Type the code in the panel to play."
                       : canonicalId === "minesweeper"
                         ? "Click to reveal, right-click to flag."
-                        : "Use keyboard to play.";
+                        : canonicalId === "sudoku"
+                          ? "Click a cell, then use the pad or 1-9 keys. 3 misses ends the run."
+                          : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
@@ -2250,7 +2252,9 @@
               ? "click to reveal · right-click to flag"
               : gameName === "code-sprint"
                 ? "type to play · 60s"
-                : "keyboard controls active";
+                : gameName === "sudoku"
+                  ? "1-9 to fill · H for hint"
+                  : "keyboard controls active";
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -3363,6 +3367,31 @@
             return;
           }
 
+          const sudokuCell = e.target.closest("[data-sudoku-cell]");
+          if (sudokuCell) {
+            const tab = getActiveTab();
+            if (
+              tab &&
+              tab.kind === "game" &&
+              tab.gameId === "sudoku" &&
+              window.PortfolioGames &&
+              typeof window.PortfolioGames.handleAction === "function"
+            ) {
+              window.PortfolioGames.handleAction(
+                tab,
+                "select",
+                {
+                  render: () => {
+                    renderPanes();
+                    updateStatusBar();
+                  },
+                },
+                { i: Number(sudokuCell.dataset.i) },
+              );
+            }
+            return;
+          }
+
           const gameActionBtn = e.target.closest("[data-game-action]");
           if (gameActionBtn) {
             const tab = getActiveTab();
@@ -3372,6 +3401,15 @@
               window.PortfolioGames &&
               typeof window.PortfolioGames.handleAction === "function"
             ) {
+              const payload = {};
+              if (gameActionBtn.dataset.n != null)
+                payload.n = gameActionBtn.dataset.n;
+              if (gameActionBtn.dataset.i != null)
+                payload.i = gameActionBtn.dataset.i;
+              if (gameActionBtn.dataset.r != null)
+                payload.r = gameActionBtn.dataset.r;
+              if (gameActionBtn.dataset.c != null)
+                payload.c = gameActionBtn.dataset.c;
               window.PortfolioGames.handleAction(
                 tab,
                 gameActionBtn.dataset.gameAction,
@@ -3381,6 +3419,7 @@
                     updateStatusBar();
                   },
                 },
+                payload,
               );
             }
             return;
