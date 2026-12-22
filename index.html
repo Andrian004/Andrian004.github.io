@@ -56,6 +56,8 @@
       content="https://andrian004.github.io/og-alexander-pertamax.png"
     />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="./engines/alex-adventure-levels.js"></script>
+    <script src="./engines/alex-adventure.js"></script>
     <script src="./game.js"></script>
     <script id="tailwind-config">
       /** @type {import('tailwindcss').Config} */
@@ -1142,8 +1144,9 @@
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
-            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku, hitori, snake)",
+            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku, hitori, snake, alex-adventure)",
           },
+          { name: "trap", desc: "Boot ALEX ADVENTURE // TRAP.EXE" },
           { name: "exit", desc: "Close active pane or tab" },
         ];
 
@@ -1627,6 +1630,28 @@
             </div>`;
               break;
 
+            case "trap": {
+              const openedTrap = openGameTab("alex-adventure");
+              if (!openedTrap.ok) {
+                out = `<div class="text-error">trap: ${escapeHtml(openedTrap.error || "engine not loaded")}</div>`;
+                break;
+              }
+              out = `<div class="py-1 flex flex-col gap-1 text-label-md">
+                <pre class="text-error leading-tight text-label-sm">  ████████╗██████╗  █████╗ ██████╗     ███████╗██╗  ██╗███████╗
+  ╚══██╔══╝██╔══██╗██╔══██╗██╔══██╗    ██╔════╝╚██╗██╔╝██╔════╝
+     ██║   ██████╔╝███████║██████╔╝    █████╗   ╚███╔╝ █████╗
+     ██║   ██╔══██╗██╔══██║██╔═══╝     ██╔══╝   ██╔██╗ ██╔══╝
+     ██║   ██║  ██║██║  ██║██║         ███████╗██╔╝ ██╗███████╗
+     ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝         ╚══════╝╚═╝  ╚═╝╚══════╝</pre>
+                <div class="text-primary font-semibold">ALEX ADVENTURE // TRAP.EXE</div>
+                <div class="text-on-surface-muted">5 handcrafted sectors · deterministic trolls · one very fake exit.</div>
+                <div class="text-warning">THE EXIT IS A LIE.</div>
+                <div class="text-success">Booting game panel… press <span class="text-primary">START RUN</span> (or Enter) to begin.</div>
+                <div class="text-on-surface-muted mt-1">Controls: <span class="text-primary">← → / A D</span> move · <span class="text-primary">SPACE / W</span> jump · <span class="text-primary">R</span> restart · <span class="text-primary">ESC</span> pause · touch controls on mobile.</div>
+              </div>`;
+              break;
+            }
+
             case "games": {
               const sub = arg1;
               const gameName = (parts[2] || "").toLowerCase();
@@ -1658,7 +1683,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, <span class="text-primary">games play sudoku</span>, <span class="text-primary">games play hitori</span>, or <span class="text-primary">games play snake</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, <span class="text-primary">games play sudoku</span>, <span class="text-primary">games play hitori</span>, <span class="text-primary">games play snake</span>, or <span class="text-primary">games play alex-adventure</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1686,7 +1711,9 @@
                             ? "Pick a mode, then shade duplicates. Click cycles, right-click shades."
                             : canonicalId === "snake"
                               ? "Arrow/WASD to move. Jangan kaget ya."
-                              : "Use keyboard to play.";
+                              : canonicalId === "alex-adventure"
+                                ? "The exit is a lie. WASD/arrows + space. ESC pauses."
+                                : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
@@ -2262,7 +2289,9 @@
                     ? "click to mark · right-click shade · Enter check"
                     : gameName === "snake"
                       ? "arrow/WASD · klik panah · P pause"
-                      : "keyboard controls active";
+                      : gameName === "alex-adventure"
+                        ? "arrow/WASD · space jump · R restart · ESC pause"
+                        : "keyboard controls active";
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -3536,6 +3565,14 @@
           }
         });
 
+        // Game engines can request a clean return to the terminal.
+        window.addEventListener("portfolio:alex-exit", () => {
+          const tab = getActiveTab();
+          if (tab && tab.kind === "game" && tab.gameId === "alex-adventure") {
+            closeTab(tab.id);
+          }
+        });
+
         // Explorer tree interactions
         function runExplorerCommand(command) {
           if (getActiveTab().kind === "preview") {
@@ -3640,6 +3677,12 @@
               },
             });
             if (handled) return;
+          }
+
+          if (activeGameTab && activeGameTab.kind === "game") {
+            // Game tabs own the keyboard. Terminal-level shortcuts must not
+            // fire while a run is in progress; use the in-game EXIT button.
+            return;
           }
 
           if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "O") {

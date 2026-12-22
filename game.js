@@ -4239,6 +4239,12 @@
           desc: "Classic snake, but chaotic with random jumpscare speed bursts",
           command: "games play snake",
         },
+        {
+          id: "alex-adventure",
+          name: "Alex Adventure",
+          desc: "Troll platformer // TRAP.EXE // THE EXIT IS A LIE",
+          command: "trap",
+        },
       ];
     },
     openGame: function (tab, gameId) {
@@ -4293,6 +4299,24 @@
         ensureSnakeState(tab);
         return { ok: true };
       }
+      if (
+        id === "alex-adventure" ||
+        id === "alex" ||
+        id === "alex-advanture" ||
+        id === "alexadventure" ||
+        id === "trap" ||
+        id === "trap-exe" ||
+        id === "trapadventure2" ||
+        id === "trap-adventure-2"
+      ) {
+        if (!window.AlexAdventureGame || typeof window.AlexAdventureGame.ensure !== "function")
+          return { ok: false, error: "Alex Adventure engine not loaded." };
+        tab.kind = "game";
+        tab.gameId = "alex-adventure";
+        tab.title = "alex-adventure";
+        window.AlexAdventureGame.ensure(tab);
+        return { ok: true };
+      }
       return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
@@ -4304,6 +4328,11 @@
       if (tab.gameId === "sudoku") return renderSudoku(tab);
       if (tab.gameId === "hitori") return renderHitori(tab);
       if (tab.gameId === "snake") return renderSnake(tab);
+      if (tab.gameId === "alex-adventure") {
+        if (window.AlexAdventureGame && typeof window.AlexAdventureGame.render === "function")
+          return window.AlexAdventureGame.render(tab);
+        return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Alex Adventure engine not loaded.</div>";
+      }
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
@@ -4317,6 +4346,7 @@
       else if (tab.gameId === "sudoku") updateSudokuHud(tab);
       else if (tab.gameId === "hitori") updateHitoriHud(tab);
       else if (tab.gameId === "snake") { /* snake renders via tick */ }
+      else if (tab.gameId === "alex-adventure" && window.AlexAdventureGame && typeof window.AlexAdventureGame.updateHud === "function") window.AlexAdventureGame.updateHud(tab);
     },
     handleAction: function (tab, action, helpers, payload) {
       if (!tab) return false;
@@ -4339,6 +4369,8 @@
         return doHitoriAction(tab, action, helpers, payload);
       if (tab.gameId === "snake")
         return doSnakeAction(tab, action, helpers, payload);
+      if (tab.gameId === "alex-adventure" && window.AlexAdventureGame && typeof window.AlexAdventureGame.handleAction === "function")
+        return window.AlexAdventureGame.handleAction(tab, action, helpers, payload);
       return false;
     },
     handleKey: function (tab, e, helpers) {
@@ -4522,6 +4554,11 @@
         api.handleAction(tab, snakeAction, helpers);
         return true;
       }
+      if (tab.gameId === "alex-adventure") {
+        if (window.AlexAdventureGame && typeof window.AlexAdventureGame.handleKey === "function")
+          return window.AlexAdventureGame.handleKey(tab, e, helpers);
+        return false;
+      }
       return false;
     },
     disposeTab: function (tab) {
@@ -4532,6 +4569,7 @@
       if (tab.sudokuState) stopSudokuTick(tab.sudokuState);
       if (tab.hitoriState) stopHitoriTick(tab.hitoriState);
       if (tab.snakeState) stopSnakeTick(tab.snakeState);
+      if (tab.gameId === "alex-adventure" && window.AlexAdventureGame && typeof window.AlexAdventureGame.dispose === "function") window.AlexAdventureGame.dispose(tab);
     },
   };
 
