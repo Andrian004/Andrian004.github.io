@@ -2801,6 +2801,690 @@
     );
   }
 
+
+  // =========================================================================
+  // HITORI
+  // =========================================================================
+
+  var HITORI_PUZZLES = {"easy":{"n":5,"puzzles":[[[1,4,2,3,3],[2,1,4,2,5],[5,3,4,4,2],[4,2,5,3,4],[2,3,3,1,4]],[[2,4,3,1,5],[2,5,2,1,1],[1,3,5,4,1],[2,2,1,2,4],[5,1,4,2,3]],[[5,1,4,5,3],[1,5,2,1,4],[2,4,3,3,1],[1,2,3,4,1],[4,2,1,5,2]],[[4,1,5,4,3],[2,5,2,4,1],[5,4,4,1,2],[1,2,4,3,3],[2,5,1,5,4]],[[3,5,2,5,1],[1,5,3,2,3],[4,2,5,3,5],[2,3,4,1,2],[2,1,5,2,3]],[[3,2,1,1,2],[4,1,2,3,5],[5,3,4,2,1],[1,5,5,3,3],[2,5,1,1,4]]]},"hard":{"n":7,"puzzles":[[[2,6,1,3,6,5,7],[1,2,6,5,1,7,2],[6,1,3,3,5,2,2],[3,3,5,4,7,2,1],[5,3,4,2,4,1,6],[4,1,2,5,1,7,5],[7,5,4,1,1,6,3]],[[5,7,1,3,7,6,2],[3,2,6,1,6,1,5],[7,2,4,6,2,5,6],[2,6,4,5,1,4,4],[7,7,5,3,3,1,6],[1,5,6,7,4,2,5],[6,5,2,1,5,3,7]],[[1,6,4,2,7,2,3],[4,1,7,2,3,4,7],[3,7,1,6,7,1,4],[6,3,2,5,4,5,7],[2,1,3,4,6,3,1],[4,2,7,7,1,3,7],[7,2,1,3,3,6,2]],[[3,5,2,7,6,4,6],[2,2,7,3,7,1,4],[2,4,4,2,3,7,6],[7,3,5,6,4,1,3],[4,6,7,3,2,5,3],[4,4,2,2,3,3,7],[6,7,3,4,1,6,5]],[[3,2,5,7,4,4,7],[2,3,6,2,5,1,4],[4,7,3,3,1,2,1],[2,1,4,6,7,5,3],[1,3,7,1,3,4,3],[4,4,2,7,1,3,6],[6,5,3,7,2,2,1]],[[3,6,7,2,5,5,4],[6,1,1,3,5,2,7],[5,2,5,7,3,4,6],[7,1,5,4,4,5,5],[4,7,3,6,1,1,2],[6,4,3,6,7,3,1],[2,3,4,1,6,4,5]]]},"hell":{"n":9,"puzzles":[[[3,4,7,8,9,2,6,7,7],[6,7,2,9,8,4,5,3,6],[7,8,9,2,5,5,8,4,9],[8,6,4,6,9,7,8,1,8],[5,3,3,7,3,9,2,3,1],[6,6,5,4,2,8,2,7,3],[3,2,3,9,6,7,7,8,6],[8,1,9,6,4,3,4,6,2],[4,1,7,1,3,6,9,2,8]],[[9,3,1,2,7,9,2,8,4],[8,7,4,9,2,1,3,5,8],[2,5,8,7,4,9,6,1,5],[3,2,9,8,4,4,2,1,7],[1,3,7,5,9,1,8,4,2],[6,7,3,4,9,2,1,5,9],[7,9,6,1,8,7,5,6,9],[3,4,5,2,3,8,5,9,1],[7,1,9,1,1,3,4,3,8]],[[2,5,6,3,7,5,4,5,1],[5,1,8,9,8,2,1,4,2],[4,2,4,1,9,2,3,6,5],[9,7,9,6,4,3,5,9,8],[3,7,8,1,3,6,2,9,7],[7,3,6,5,6,4,6,8,1],[4,6,9,2,3,5,8,7,3],[8,5,3,8,2,1,4,3,4],[8,9,5,9,3,2,6,1,8]],[[3,1,4,9,7,8,9,6,9],[4,7,5,3,1,6,1,4,4],[7,6,9,2,2,4,8,5,3],[6,1,7,8,5,6,2,9,1],[5,9,4,4,1,7,6,8,4],[2,2,8,4,3,4,4,7,7],[1,8,3,9,3,2,7,4,5],[6,3,1,2,9,1,4,7,8],[8,2,1,7,3,5,6,5,9]]]}};
+
+  var HITORI_MODES = {
+    easy: { label: "Easy", desc: "5x5 warm-up", maxMistakes: 999, hints: 3, timeBonus: 8 },
+    hard: { label: "Hard", desc: "7x7 brain burner", maxMistakes: 5, hints: 1, timeBonus: 5 },
+    hell: { label: "Hell", desc: "9x9 no mercy", maxMistakes: 3, hints: 0, timeBonus: 3 }
+  };
+
+  function hitoriModeConfig(mode) {
+    return HITORI_MODES[mode] || HITORI_MODES.easy;
+  }
+
+  function hitoriPuzzleCount(mode) {
+    var pack = HITORI_PUZZLES[mode];
+    return (pack && pack.puzzles && pack.puzzles.length) || 0;
+  }
+
+  function hitoriRandomPuzzle(mode, avoidIndex) {
+    var pack = HITORI_PUZZLES[mode] || HITORI_PUZZLES.easy;
+    var list = pack.puzzles || [];
+    if (!list.length) return { n: 5, grid: [[1,2,3,4,5],[2,3,4,5,1],[3,4,5,1,2],[4,5,1,2,3],[5,1,2,3,4]], index: 0 };
+    var idx = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && idx === avoidIndex) idx = (idx + 1) % list.length;
+    return { n: pack.n, grid: list[idx], index: idx };
+  }
+
+  function createHitoriState(mode) {
+    var m = HITORI_MODES[mode] ? mode : null;
+    var cfg = hitoriModeConfig(m || "easy");
+    var pick = m ? hitoriRandomPuzzle(m, -1) : { n: 5, grid: [], index: -1 };
+    var n = pick.n;
+    var total = n * n;
+    var marks = [];
+    for (var i = 0; i < total; i++) marks.push(0); // 0 none, 1 black(shaded), 2 circle(keep)
+    return {
+      mode: m,
+      n: n,
+      grid: pick.grid,
+      puzzleIndex: pick.index,
+      marks: marks,
+      status: m ? "playing" : "menu", // menu | playing | won | lost
+      selected: -1,
+      startedAt: m ? Date.now() : null,
+      endedAt: null,
+      elapsedMs: 0,
+      tickId: null,
+      mistakes: 0,
+      maxMistakes: cfg.maxMistakes,
+      hintsLeft: cfg.hints,
+      message: m ? "Shade duplicates black. Keep uniques white." : "Choose a difficulty.",
+      bestTimeMs: loadBestScore("hitori_" + (m || "easy")),
+      lastResult: null,
+      conflictCells: {}
+    };
+  }
+
+  function ensureHitoriState(tab) {
+    if (!tab.hitoriState) tab.hitoriState = createHitoriState(null);
+    return tab.hitoriState;
+  }
+
+  function stopHitoriTick(state) {
+    if (state.tickId) {
+      clearInterval(state.tickId);
+      state.tickId = null;
+    }
+  }
+
+  function hitoriElapsedMs(state) {
+    if (state.status === "playing" && state.startedAt) return Date.now() - state.startedAt;
+    if ((state.status === "won" || state.status === "lost") && state.startedAt)
+      return (state.endedAt || Date.now()) - state.startedAt;
+    return state.elapsedMs || 0;
+  }
+
+  function hitoriFormatTime(ms) {
+    var total = Math.max(0, Math.floor((ms || 0) / 1000));
+    var m = Math.floor(total / 60);
+    var sec = total % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+
+  function hitoriStartTick(tab) {
+    var state = ensureHitoriState(tab);
+    stopHitoriTick(state);
+    state.tickId = setInterval(function () {
+      if (state.status !== "playing") { stopHitoriTick(state); return; }
+      updateHitoriHud(tab);
+    }, 500);
+  }
+
+  function startHitoriGame(tab, mode, helpers) {
+    var bestKey = "hitori_" + (HITORI_MODES[mode] ? mode : "easy");
+    var best = loadBestScore(bestKey);
+    var prev = tab.hitoriState;
+    var avoid = (prev && prev.mode === mode) ? prev.puzzleIndex : -1;
+    var m = HITORI_MODES[mode] ? mode : "easy";
+    var cfg = hitoriModeConfig(m);
+    var pick = hitoriRandomPuzzle(m, avoid);
+    var n = pick.n;
+    var total = n * n;
+    var marks = [];
+    for (var i = 0; i < total; i++) marks.push(0);
+    tab.hitoriState = {
+      mode: m,
+      n: n,
+      grid: pick.grid,
+      puzzleIndex: pick.index,
+      marks: marks,
+      status: "playing",
+      selected: -1,
+      startedAt: Date.now(),
+      endedAt: null,
+      elapsedMs: 0,
+      tickId: null,
+      mistakes: 0,
+      maxMistakes: cfg.maxMistakes,
+      hintsLeft: cfg.hints,
+      message: cfg.hints > 0
+        ? "Shade duplicates. Circles mark safe numbers. Hints: " + cfg.hints + "."
+        : "HELL mode: no hints. No mercy. Shade every duplicate.",
+      bestTimeMs: best,
+      lastResult: null,
+      conflictCells: {}
+    };
+    hitoriStartTick(tab);
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function hitoriIdx(r, c, n) { return r * n + c; }
+
+  function hitoriNeighbors(r, c, n) {
+    var out = [];
+    if (r > 0) out.push([r - 1, c]);
+    if (r < n - 1) out.push([r + 1, c]);
+    if (c > 0) out.push([r, c - 1]);
+    if (c < n - 1) out.push([r, c + 1]);
+    return out;
+  }
+
+  function hitoriAnalyze(state) {
+    var n = state.n;
+    var grid = state.grid;
+    var marks = state.marks;
+    var conflicts = {};
+    var errors = [];
+    // rule 1: adjacent blacks
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r, c, n);
+        if (marks[i] !== 1) continue;
+        var nbrs = hitoriNeighbors(r, c, n);
+        for (var k = 0; k < nbrs.length; k++) {
+          var j = hitoriIdx(nbrs[k][0], nbrs[k][1], n);
+          if (marks[j] === 1) {
+            conflicts[i] = true; conflicts[j] = true;
+            errors.push("adjacent");
+          }
+        }
+      }
+    }
+    // rule 2: duplicates among non-black in rows/cols
+    function checkLine(indices) {
+      var seen = {};
+      for (var k = 0; k < indices.length; k++) {
+        var idx = indices[k];
+        if (marks[idx] === 1) continue; // shaded ignored
+        var v = grid[Math.floor(idx / n)][idx % n];
+        if (!seen[v]) seen[v] = [];
+        seen[v].push(idx);
+      }
+      for (var v in seen) {
+        if (seen[v].length > 1) {
+          for (var k = 0; k < seen[v].length; k++) conflicts[seen[v][k]] = true;
+          errors.push("duplicate");
+        }
+      }
+    }
+    for (var r = 0; r < n; r++) {
+      var row = [];
+      for (var c = 0; c < n; c++) row.push(hitoriIdx(r, c, n));
+      checkLine(row);
+    }
+    for (var c = 0; c < n; c++) {
+      var col = [];
+      for (var r = 0; r < n; r++) col.push(hitoriIdx(r, c, n));
+      checkLine(col);
+    }
+    // rule 3: white connectivity
+    var whiteCount = 0;
+    var start = -1;
+    for (var i = 0; i < marks.length; i++) {
+      if (marks[i] !== 1) { whiteCount++; if (start < 0) start = i; }
+    }
+    var connectedOk = true;
+    if (whiteCount === 0) { connectedOk = false; }
+    else {
+      var seenC = {};
+      var stack = [start];
+      seenC[start] = true;
+      var reached = 0;
+      while (stack.length) {
+        var cur = stack.pop();
+        reached++;
+        var cr = Math.floor(cur / n), cc = cur % n;
+        var nbrs2 = hitoriNeighbors(cr, cc, n);
+        for (var k = 0; k < nbrs2.length; k++) {
+          var ni = hitoriIdx(nbrs2[k][0], nbrs2[k][1], n);
+          if (marks[ni] !== 1 && !seenC[ni]) { seenC[ni] = true; stack.push(ni); }
+        }
+      }
+      if (reached !== whiteCount) { connectedOk = false; errors.push("disconnected"); }
+    }
+    // solved?
+    var hasDuplicates = false;
+    for (var r = 0; r < n && !hasDuplicates; r++) {
+      var seenR = {};
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r, c, n);
+        if (marks[i] === 1) continue;
+        var v = grid[r][c];
+        if (seenR[v]) hasDuplicates = true;
+        seenR[v] = true;
+      }
+    }
+    for (var c = 0; c < n && !hasDuplicates; c++) {
+      var seenCol = {};
+      for (var r = 0; r < n; r++) {
+        var i = hitoriIdx(r, c, n);
+        if (marks[i] === 1) continue;
+        var v = grid[r][c];
+        if (seenCol[v]) hasDuplicates = true;
+        seenCol[v] = true;
+      }
+    }
+    var hasAdjacentBlack = false;
+    for (var r = 0; r < n && !hasAdjacentBlack; r++) {
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r, c, n);
+        if (marks[i] !== 1) continue;
+        var nbrs3 = hitoriNeighbors(r, c, n);
+        for (var k = 0; k < nbrs3.length; k++) {
+          if (marks[hitoriIdx(nbrs3[k][0], nbrs3[k][1], n)] === 1) hasAdjacentBlack = true;
+        }
+      }
+    }
+    var solved = !hasDuplicates && !hasAdjacentBlack && connectedOk && whiteCount > 0;
+    return { conflicts: conflicts, errors: errors, solved: solved, connectedOk: connectedOk };
+  }
+
+  function hitoriCheckWin(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return false;
+    var result = hitoriAnalyze(state);
+    state.conflictCells = result.conflicts;
+    if (result.solved) {
+      finishHitori(tab, helpers);
+      return true;
+    }
+    return false;
+  }
+
+  function finishHitori(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return;
+    stopHitoriTick(state);
+    state.endedAt = Date.now();
+    state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
+    state.status = "won";
+    state.conflictCells = {};
+    var elapsedSec = Math.floor(state.elapsedMs / 1000);
+    var cfg = hitoriModeConfig(state.mode);
+    var base = state.n * state.n * 20;
+    var timeBonus = Math.max(0, 600 - elapsedSec * cfg.timeBonus);
+    var mistakePenalty = state.mistakes * 120;
+    var score = Math.max(50, base + timeBonus - mistakePenalty);
+    var prevBest = state.bestTimeMs || 0;
+    // best stored as lowest time in ms (positive). 0 means none.
+    var isNewBest = !prevBest || state.elapsedMs < prevBest;
+    if (isNewBest) {
+      state.bestTimeMs = state.elapsedMs;
+      saveBestScore("hitori_" + state.mode, state.elapsedMs);
+    }
+    state.lastResult = { elapsedMs: state.elapsedMs, score: score, newBest: isNewBest, mistakes: state.mistakes };
+    state.message = "Puzzle solved! All rules satisfied.";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function failHitori(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return;
+    stopHitoriTick(state);
+    state.endedAt = Date.now();
+    state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
+    state.status = "lost";
+    state.message = "Too many mistakes. The grid wins this round.";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+  }
+
+  function hitoriToggleCell(tab, index, mode, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return false;
+    if (index < 0 || index >= state.marks.length) return false;
+    state.selected = index;
+    if (mode === "shade") {
+      // cycle: none -> black -> none (right-click / shade mode)
+      state.marks[index] = state.marks[index] === 1 ? 0 : 1;
+    } else if (mode === "circle") {
+      state.marks[index] = state.marks[index] === 2 ? 0 : 2;
+    } else {
+      // left click default: none -> black -> circle -> none
+      var cur = state.marks[index];
+      state.marks[index] = cur === 0 ? 1 : (cur === 1 ? 2 : 0);
+    }
+    state.conflictCells = {};
+    state.message = "Keep going.";
+    // auto-win check
+    var result = hitoriAnalyze(state);
+    if (result.solved) {
+      finishHitori(tab, helpers);
+      return true;
+    }
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function hitoriCheckAction(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return false;
+    var result = hitoriAnalyze(state);
+    state.conflictCells = result.conflicts;
+    if (result.solved) {
+      finishHitori(tab, helpers);
+      return true;
+    }
+    var errCount = Object.keys(result.conflicts).length;
+    if (errCount > 0 || !result.connectedOk) {
+      state.mistakes++;
+      var parts = [];
+      var hasAdj = false, hasDup = false, hasDisc = false;
+      for (var k = 0; k < result.errors.length; k++) {
+        if (result.errors[k] === "adjacent") hasAdj = true;
+        if (result.errors[k] === "duplicate") hasDup = true;
+        if (result.errors[k] === "disconnected") hasDisc = true;
+      }
+      if (hasAdj) parts.push("adjacent blacks");
+      if (hasDup) parts.push("duplicates");
+      if (hasDisc) parts.push("white islands disconnected");
+      state.message = "Not solved: " + (parts.join(", ") || "rule violation") + ".";
+      if (state.mistakes >= state.maxMistakes) {
+        failHitori(tab, helpers);
+        return true;
+      }
+    } else {
+      // no conflicts highlighted but not solved (maybe unmarked duplicates still exist) - analyze covers it
+      state.message = "Something's off. Check duplicates and connectivity.";
+      state.mistakes++;
+      if (state.mistakes >= state.maxMistakes) {
+        failHitori(tab, helpers);
+        return true;
+      }
+    }
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function hitoriHint(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return false;
+    if (state.hintsLeft <= 0) {
+      state.message = "No hints left.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    // find a cell that should be black (appears as duplicate and can be deduced) or should be circle
+    // Simple hint: find a row/col where a number appears twice and one is already marked; or find obvious pair
+    var n = state.n, grid = state.grid, marks = state.marks;
+    var hintIdx = -1, hintMark = 0, hintReason = "";
+    // look for duplicate pair where neither resolved
+    for (var r = 0; r < n && hintIdx < 0; r++) {
+      var byv = {};
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r, c, n);
+        if (marks[i] === 1) continue;
+        var v = grid[r][c];
+        if (!byv[v]) byv[v] = [];
+        byv[v].push(i);
+      }
+      for (var v in byv) {
+        if (byv[v].length > 1) {
+          // hint: mark one as circle? better hint: if only 2, one must be black. pick one not marked.
+          for (var k = 0; k < byv[v].length; k++) {
+            if (marks[byv[v][k]] === 0) { hintIdx = byv[v][k]; hintMark = 2; hintReason = "This " + v + " is duplicated in its row — mark safe/circle or decide which stays."; break; }
+          }
+        }
+      }
+    }
+    // fallback: any adjacent black conflict
+    for (var r = 0; r < n && hintIdx < 0; r++) {
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r,c,n);
+        if (marks[i] === 1) {
+          var nbrs = hitoriNeighbors(r,c,n);
+          for (var k=0;k<nbrs.length;k++){
+            var j=hitoriIdx(nbrs[k][0],nbrs[k][1],n);
+            if (marks[j]===1) { hintIdx=j; hintMark=0; hintReason="Adjacent shaded cells are not allowed."; }
+          }
+        }
+      }
+    }
+    if (hintIdx < 0) {
+      state.message = "No obvious hint. Trust your logic.";
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    state.hintsLeft--;
+    state.selected = hintIdx;
+    state.message = "Hint: " + hintReason + " (" + state.hintsLeft + " left)";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function hitoriClear(tab, helpers) {
+    var state = ensureHitoriState(tab);
+    if (state.status !== "playing") return false;
+    for (var i = 0; i < state.marks.length; i++) state.marks[i] = 0;
+    state.conflictCells = {};
+    state.message = "Board cleared.";
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    return true;
+  }
+
+  function doHitoriAction(tab, action, helpers, payload) {
+    var state = ensureHitoriState(tab);
+    if (action === "start-mode") {
+      var mode = payload && payload.mode;
+      startHitoriGame(tab, mode, helpers);
+      return true;
+    }
+    if (action === "menu") {
+      stopHitoriTick(state);
+      tab.hitoriState = createHitoriState(null);
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "new") {
+      startHitoriGame(tab, state.mode || "easy", helpers);
+      return true;
+    }
+    if (action === "restart") {
+      if (!state.mode) return doHitoriAction(tab, "menu", helpers, payload);
+      // restart same puzzle
+      var cfgR = hitoriModeConfig(state.mode);
+      for (var i = 0; i < state.marks.length; i++) state.marks[i] = 0;
+      state.conflictCells = {};
+      state.mistakes = 0;
+      state.hintsLeft = cfgR.hints;
+      state.status = "playing";
+      state.startedAt = Date.now();
+      state.endedAt = null;
+      state.elapsedMs = 0;
+      state.lastResult = null;
+      state.message = "Restarted. Fresh eyes.";
+      hitoriStartTick(tab);
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "quit") {
+      stopHitoriTick(state);
+      tab.hitoriState = createHitoriState(null);
+      if (helpers && typeof helpers.render === "function") helpers.render();
+      return true;
+    }
+    if (action === "check") return hitoriCheckAction(tab, helpers);
+    if (action === "hint") return hitoriHint(tab, helpers);
+    if (action === "clear") return hitoriClear(tab, helpers);
+    if (action === "toggle-cell") {
+      var idx = payload ? Number(payload.i) : -1;
+      var m = payload && payload.mode;
+      return hitoriToggleCell(tab, idx, m, helpers);
+    }
+    return false;
+  }
+
+  function updateHitoriHud(tab) {
+    var state = tab && tab.hitoriState;
+    if (!state) return;
+    var root = document.querySelector('[data-game-root="hitori"]');
+    if (!root) return;
+    var timeEl = root.querySelector('[data-game-hud="hitori-time"]');
+    if (timeEl) timeEl.textContent = hitoriFormatTime(hitoriElapsedMs(state));
+  }
+
+  function renderHitoriMenu(state) {
+    var cards = "";
+    ["easy","hard","hell"].forEach(function (mode) {
+      var cfg = HITORI_MODES[mode];
+      var pack = HITORI_PUZZLES[mode];
+      var n = pack.n;
+      var accent = mode === "easy" ? "#7ee787" : (mode === "hard" ? "#ffd866" : "#ff6b8a");
+      var border = mode === "easy" ? "#2f6f4a" : (mode === "hard" ? "#8a6a2a" : "#8a2f43");
+      var bg = mode === "easy" ? "#13261a" : (mode === "hard" ? "#2b2513" : "#2a1218");
+      var best = loadBestScore("hitori_" + mode);
+      var bestText = best ? hitoriFormatTime(best) : "—";
+      var rules = mode === "hell"
+        ? "3 mistakes max · no hints · pure pain"
+        : (mode === "hard" ? "5 mistakes max · 1 hint · think ahead" : "Unlimited checks · 3 hints · learn the rules");
+      cards +=
+        '<button type="button" data-game-action="start-mode" data-mode="' + mode + '" style="flex:1 1 180px;min-width:180px;text-align:left;padding:14px;border-radius:10px;border:1px solid ' + border + ';background:' + bg + ';color:#d7dde5;cursor:pointer;font-family:JetBrains Mono,monospace;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+        '<span style="color:' + accent + ';font-weight:800;font-size:16px;letter-spacing:0.5px;">' + cfg.label.toUpperCase() + '</span>' +
+        '<span style="color:#8b98a8;font-size:11px;">' + n + '×' + n + '</span>' +
+        '</div>' +
+        '<div style="color:#b8c4d3;font-size:12px;margin-bottom:6px;">' + cfg.desc + '</div>' +
+        '<div style="color:#8b98a8;font-size:10px;line-height:1.6;">' + rules + '</div>' +
+        '<div style="color:#7f8fa4;font-size:10px;margin-top:8px;">Best time: <span style="color:' + accent + ';">' + bestText + '</span></div>' +
+        '</button>';
+    });
+    return (
+      '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">' +
+      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">HITORI // NUMBER ISOLATION</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/hitori</span></div>' +
+      '<div style="font-size:12px;color:#8b98a8;">Status: <span style="color:#ffd866;">SELECT MODE</span></div>' +
+      '</div>' +
+      '<div style="flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;">' +
+      '<div style="max-width:760px;margin:0 auto;width:100%;">' +
+      '<div style="color:#38f9d7;font-size:clamp(20px,4vw,28px);font-weight:800;letter-spacing:1px;margin-bottom:6px;">HITORI</div>' +
+      '<div style="color:#b8c4d3;font-size:13px;line-height:1.7;margin-bottom:14px;">Shade cells to eliminate duplicate numbers. Three rules: <span style="color:#ffd866;">no duplicate numbers</span> unshaded in any row/column, <span style="color:#ffd866;">shaded cells cannot touch</span> (sides), and all <span style="color:#ffd866;">unshaded cells must stay connected</span>.</div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;">' + cards + '</div>' +
+      '<div style="margin-top:14px;padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:8px;color:#8b98a8;font-size:11px;line-height:1.7;">' +
+      '<span style="color:#d7dde5;">How to play:</span> Click/tap a cell to cycle <span style="color:#7f8fa4;">normal → shaded(black) → circle(safe) → normal</span>. Right-click to quick-shade. Use <span style="color:#38f9d7;">Check</span> when you think you solved it.' +
+      '</div>' +
+      '</div></div></div>'
+    );
+  }
+
+  function renderHitoriBoard(state) {
+    var n = state.n;
+    var grid = state.grid;
+    var marks = state.marks;
+    var conflicts = state.conflictCells || {};
+    var size = n <= 5 ? "clamp(42px,10vw,64px)" : (n <= 7 ? "clamp(34px,7vw,52px)" : "clamp(28px,5.5vw,44px)");
+    var font = n <= 5 ? "clamp(18px,4vw,24px)" : (n <= 7 ? "clamp(15px,3vw,20px)" : "clamp(13px,2.5vw,18px)");
+    var html = '<div data-hitori-board style="display:grid;grid-template-columns:repeat(' + n + ',' + size + ');gap:4px;padding:8px;background:#0b0f14;border:1px solid #2a3340;border-radius:10px;width:max-content;max-width:100%;user-select:none;-webkit-user-select:none;">';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var i = hitoriIdx(r, c, n);
+        var v = grid[r][c];
+        var mark = marks[i];
+        var isSel = state.selected === i;
+        var isConflict = conflicts[i];
+        var bg = "#18212b";
+        var color = "#d7dde5";
+        var border = "1px solid #344253";
+        var extra = "";
+        var textDecor = "none";
+        var opacity = "1";
+        if (mark === 1) {
+          bg = "#141920";
+          color = "#5a6575";
+          border = "1px solid #202833";
+          opacity = "1";
+        } else if (mark === 2) {
+          bg = "#132a2a";
+          color = "#7ff3ea";
+          border = "1px solid #2f6f73";
+        }
+        if (isConflict) {
+          border = "1px solid #ff6b8a";
+          extra += "box-shadow:inset 0 0 0 1px #ff6b8a;";
+          if (mark !== 1) color = "#ff9fb0";
+        }
+        if (isSel) {
+          extra += "outline:2px solid #38f9d7;outline-offset:-1px;";
+        }
+        var inner = String(v);
+        if (mark === 2) {
+          inner = '<span style="display:inline-flex;align-items:center;justify-content:center;width:78%;height:78%;border-radius:999px;border:2px solid #38d9c8;color:#7ff3ea;">' + v + '</span>';
+        } else if (mark === 1) {
+          inner = '<span style="display:block;width:72%;height:72%;background:#0a0d11;border-radius:5px;border:1px solid #1f2732;"></span>';
+        }
+        html +=
+          '<button type="button" data-hitori-cell="1" data-i="' + i + '" style="width:' + size + ';height:' + size + ';min-width:' + size + ';min-height:' + size + ';padding:0;margin:0;background:' + bg + ';color:' + color + ';border:' + border + ';' + extra + 'border-radius:8px;font:700 ' + font + ' JetBrains Mono,monospace;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:' + opacity + ';">' +
+          inner +
+          '</button>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderHitori(tab) {
+    var state = ensureHitoriState(tab);
+    if (!state.mode || state.status === "menu") return renderHitoriMenu(state);
+
+    var cfg = hitoriModeConfig(state.mode);
+    var elapsed = hitoriElapsedMs(state);
+    var statusLabel = {
+      playing: '<span style="color:#a6e22e;">SOLVING</span>',
+      won: '<span style="color:#7ee787;">SOLVED</span>',
+      lost: '<span style="color:#ff6b8a;">FAILED</span>'
+    }[state.status] || state.status;
+    var modeAccent = state.mode === "easy" ? "#7ee787" : (state.mode === "hard" ? "#ffd866" : "#ff6b8a");
+    var bestText = state.bestTimeMs ? hitoriFormatTime(state.bestTimeMs) : "—";
+    var overlay = "";
+    if (state.status === "won") {
+      var r = state.lastResult || {};
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.86);border-radius:10px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;">' +
+        '<div style="color:#7ee787;font-size:clamp(20px,4vw,28px);font-weight:800;margin-bottom:6px;">PUZZLE SOLVED</div>' +
+        '<div style="color:#d7dde5;font-size:13px;margin-bottom:6px;">Time <span style="color:#ffd866;font-weight:700;">' + hitoriFormatTime(state.elapsedMs) + '</span>' + (r.newBest ? ' <span style="color:#a6e22e;">NEW BEST</span>' : '') + '</div>' +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">Mistakes ' + state.mistakes + ' · Mode ' + cfg.label + '<br>Best ' + bestText + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+        '<button type="button" data-game-action="new" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">New puzzle</button>' +
+        '<button type="button" data-game-action="menu" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Modes</button>' +
+        '</div></div></div>';
+    } else if (state.status === "lost") {
+      overlay =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,14,18,0.88);border-radius:10px;padding:10px;">' +
+        '<div style="text-align:center;font-family:JetBrains Mono,monospace;">' +
+        '<div style="color:#ff6b8a;font-size:clamp(20px,4vw,28px);font-weight:800;margin-bottom:6px;">GRID LOCKED</div>' +
+        '<div style="color:#d7dde5;font-size:12px;margin-bottom:6px;">Too many mistakes for ' + cfg.label + ' mode.</div>' +
+        '<div style="color:#8b98a8;font-size:11px;line-height:1.7;">Time ' + hitoriFormatTime(state.elapsedMs) + ' · Mistakes ' + state.mistakes + '/' + state.maxMistakes + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+        '<button type="button" data-game-action="new" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Try again</button>' +
+        '<button type="button" data-game-action="menu" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Modes</button>' +
+        '</div></div></div>';
+    }
+
+    var mistakesText = state.maxMistakes >= 999 ? String(state.mistakes) : (state.mistakes + "/" + state.maxMistakes);
+    var hintBtnColor = state.hintsLeft > 0 ? "#7ff3ea" : "#55606f";
+
+    return (
+      '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;">' +
+      '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#38f9d7;font-weight:700;white-space:nowrap;">HITORI</span><span style="color:' + modeAccent + ';font-size:12px;font-weight:700;">' + cfg.label.toUpperCase() + '</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/hitori</span></div>' +
+      '<div style="font-size:12px;color:#8b98a8;">Status: ' + statusLabel + '</div></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;">' +
+      '<div style="font-size:11px;color:#8b98a8;">TIME <span data-game-hud="hitori-time" style="color:#ffd866;font-weight:700;">' + hitoriFormatTime(elapsed) + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">MODE <span style="color:' + modeAccent + ';font-weight:700;">' + cfg.label + ' ' + state.n + '×' + state.n + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">BEST <span style="color:#7ee787;font-weight:700;">' + bestText + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">MISTAKES <span style="color:#ff6b8a;font-weight:700;">' + mistakesText + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">HINTS <span style="color:' + hintBtnColor + ';font-weight:700;">' + state.hintsLeft + '</span></div>' +
+      '</div>' +
+      '<div style="padding:6px 14px;background:#0d131a;border-bottom:1px solid #1f2a36;color:#8b98a8;font-size:11px;min-height:25px;">' + sprintEscapeHtml(state.message || '') + '</div>' +
+      '<div style="flex:1;min-height:0;display:flex;gap:14px;padding:clamp(10px,2vw,16px);align-items:flex-start;justify-content:center;overflow:auto;flex-wrap:wrap;align-content:flex-start;">' +
+      '<div style="position:relative;flex:0 0 auto;max-width:100%;margin-inline:auto;">' + renderHitoriBoard(state) + overlay + '</div>' +
+      '<div style="flex:1 1 220px;min-width:min(220px,100%);max-width:340px;display:flex;flex-direction:column;gap:10px;margin-inline:auto;">' +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:8px;">ACTIONS</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">' +
+      '<button type="button" data-game-action="check" style="min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Check</button>' +
+      '<button type="button" data-game-action="hint" ' + (state.hintsLeft > 0 ? '' : 'disabled') + ' style="min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid ' + (state.hintsLeft > 0 ? '#344253' : '#24303c') + ';background:#18212b;color:' + (state.hintsLeft > 0 ? '#d7dde5' : '#55606f') + ';font:700 12px JetBrains Mono,monospace;cursor:' + (state.hintsLeft > 0 ? 'pointer' : 'not-allowed') + ';">Hint (' + state.hintsLeft + ')</button>' +
+      '<button type="button" data-game-action="clear" style="min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Clear</button>' +
+      '<button type="button" data-game-action="restart" style="min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Restart</button>' +
+      '</div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '<button type="button" data-game-action="new" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">New puzzle</button>' +
+      '<button type="button" data-game-action="menu" style="min-height:38px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Modes</button>' +
+      '</div>' +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">RULES</div>' +
+      '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;">' +
+      '<div><span style="color:#ffd866;">1.</span> No duplicate numbers in a row/column (unshaded).</div>' +
+      '<div><span style="color:#ffd866;">2.</span> Shaded cells cannot touch side-by-side.</div>' +
+      '<div><span style="color:#ffd866;">3.</span> All unshaded cells must form one connected area.</div>' +
+      '</div></div>' +
+      '<div style="padding:10px 12px;background:#121922;border:1px solid #2a3340;border-radius:6px;">' +
+      '<div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">CONTROLS</div>' +
+      '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;">' +
+      '<div><span style="color:#38f9d7;">Click</span> cycle: shade → circle → clear</div>' +
+      '<div><span style="color:#38f9d7;">Right-click</span> quick shade/unshade</div>' +
+      '<div><span style="color:#ffd866;">Shaded numbers are hidden</span> — track logic, not memory.</div>' +
+      '<div><span style="color:#38f9d7;">Enter</span> check · <span style="color:#38f9d7;">N</span> new · <span style="color:#38f9d7;">H</span> hint</div>' +
+      '</div></div>' +
+      '</div></div></div>'
+    );
+  }
   // Public API used by index.html
   var api = {
     listGames: function () {
@@ -2828,6 +3512,12 @@
           name: "Sudoku",
           desc: "Medium puzzle — 3 locked hints, 3 misses = game over, combos",
           command: "games play sudoku",
+        },
+        {
+          id: "hitori",
+          name: "Hitori",
+          desc: "Shade numbers by logic — Easy, Hard, Hell modes",
+          command: "games play hitori",
         },
       ];
     },
@@ -2869,6 +3559,13 @@
         ensureSudokuState(tab);
         return { ok: true };
       }
+      if (id === "hitori" || id === "hitori-game" || id === "ht") {
+        tab.kind = "game";
+        tab.gameId = "hitori";
+        tab.title = "hitori";
+        ensureHitoriState(tab);
+        return { ok: true };
+      }
       return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
@@ -2878,6 +3575,7 @@
       if (tab.gameId === "code-sprint") return renderSprint(tab);
       if (tab.gameId === "minesweeper") return renderMinesweeper(tab);
       if (tab.gameId === "sudoku") return renderSudoku(tab);
+      if (tab.gameId === "hitori") return renderHitori(tab);
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
@@ -2889,6 +3587,7 @@
       if (tab.gameId === "code-sprint") updateSprintHud(tab);
       else if (tab.gameId === "minesweeper") updateMineHud(tab);
       else if (tab.gameId === "sudoku") updateSudokuHud(tab);
+      else if (tab.gameId === "hitori") updateHitoriHud(tab);
     },
     handleAction: function (tab, action, helpers, payload) {
       if (!tab) return false;
@@ -2907,6 +3606,8 @@
         return doMineAction(tab, action, helpers, payload);
       if (tab.gameId === "sudoku")
         return doSudokuAction(tab, action, helpers, payload);
+      if (tab.gameId === "hitori")
+        return doHitoriAction(tab, action, helpers, payload);
       return false;
     },
     handleKey: function (tab, e, helpers) {
@@ -3034,6 +3735,42 @@
           return true;
         }
       }
+      if (tab.gameId === "hitori") {
+        var inTermH =
+          e.target &&
+          e.target.closest &&
+          e.target.closest("[data-pane-input],[data-game-input]");
+        if (inTermH) return false;
+        var hs = ensureHitoriState(tab);
+        var hk = String(e.key).toLowerCase();
+        if (hk === "q") {
+          e.preventDefault();
+          api.handleAction(tab, "quit", helpers);
+          return true;
+        }
+        if (hk === "n") {
+          e.preventDefault();
+          api.handleAction(tab, hs.mode ? "new" : "menu", helpers);
+          return true;
+        }
+        if (hk === "h") {
+          e.preventDefault();
+          api.handleAction(tab, "hint", helpers);
+          return true;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (!hs.mode || hs.status === "menu") return true;
+          if (hs.status === "won" || hs.status === "lost") api.handleAction(tab, "new", helpers);
+          else api.handleAction(tab, "check", helpers);
+          return true;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          api.handleAction(tab, "menu", helpers);
+          return true;
+        }
+      }
       return false;
     },
     disposeTab: function (tab) {
@@ -3042,6 +3779,7 @@
       if (tab.sprintState) stopSprintTick(tab.sprintState);
       if (tab.mineState) stopMineTick(tab.mineState);
       if (tab.sudokuState) stopSudokuTick(tab.sudokuState);
+      if (tab.hitoriState) stopHitoriTick(tab.hitoriState);
     },
   };
 

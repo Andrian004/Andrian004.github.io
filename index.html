@@ -1142,7 +1142,7 @@
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
-            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku)",
+            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku, hitori)",
           },
           { name: "exit", desc: "Close active pane or tab" },
         ];
@@ -1658,7 +1658,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, or <span class="text-primary">games play sudoku</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, <span class="text-primary">games play sudoku</span>, or <span class="text-primary">games play hitori</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1682,12 +1682,14 @@
                         ? "Click to reveal, right-click to flag."
                         : canonicalId === "sudoku"
                           ? "Click a cell, then use the pad or 1-9 keys. 3 misses ends the run."
-                          : "Use keyboard to play.";
+                          : canonicalId === "hitori"
+                            ? "Pick a mode, then shade duplicates. Click cycles, right-click shades."
+                            : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
               }
-              out = `<div class="text-error">games: unknown subcommand '${escapeHtml(sub)}'. Try <span class="text-primary">games</span> or <span class="text-primary">games play tetris</span>.</div>`;
+              out = `<div class="text-error">games: unknown subcommand '${escapeHtml(sub)}'. Try <span class="text-primary">games</span> or <span class="text-primary">games play hitori</span>.</div>`;
               break;
             }
 
@@ -2254,7 +2256,9 @@
                 ? "type to play · 60s"
                 : gameName === "sudoku"
                   ? "1-9 to fill · H for hint"
-                  : "keyboard controls active";
+                  : gameName === "hitori"
+                    ? "click to mark · right-click shade · Enter check"
+                    : "keyboard controls active";
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -3279,6 +3283,15 @@
 
         // Click inside panes (activate pane, run quick-command buttons, click completion)
         panesContainer.addEventListener("contextmenu", (e) => {
+          const hitoriCell = e.target.closest("[data-hitori-cell]");
+          if (hitoriCell) {
+            e.preventDefault();
+            const tab = getActiveTab();
+            if (tab && tab.kind === "game" && tab.gameId === "hitori" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
+              window.PortfolioGames.handleAction(tab, "toggle-cell", { render: () => { renderPanes(); updateStatusBar(); } }, { i: Number(hitoriCell.dataset.i), mode: "shade" });
+            }
+            return;
+          }
           const mineCell = e.target.closest("[data-mine-cell]");
           if (mineCell) {
             e.preventDefault();
@@ -3392,6 +3405,31 @@
             return;
           }
 
+          const hitoriCell = e.target.closest("[data-hitori-cell]");
+          if (hitoriCell) {
+            const tab = getActiveTab();
+            if (
+              tab &&
+              tab.kind === "game" &&
+              tab.gameId === "hitori" &&
+              window.PortfolioGames &&
+              typeof window.PortfolioGames.handleAction === "function"
+            ) {
+              window.PortfolioGames.handleAction(
+                tab,
+                "toggle-cell",
+                {
+                  render: () => {
+                    renderPanes();
+                    updateStatusBar();
+                  },
+                },
+                { i: Number(hitoriCell.dataset.i), mode: "cycle" },
+              );
+            }
+            return;
+          }
+
           const gameActionBtn = e.target.closest("[data-game-action]");
           if (gameActionBtn) {
             const tab = getActiveTab();
@@ -3410,6 +3448,8 @@
                 payload.r = gameActionBtn.dataset.r;
               if (gameActionBtn.dataset.c != null)
                 payload.c = gameActionBtn.dataset.c;
+              if (gameActionBtn.dataset.mode != null)
+                payload.mode = gameActionBtn.dataset.mode;
               window.PortfolioGames.handleAction(
                 tab,
                 gameActionBtn.dataset.gameAction,
