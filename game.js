@@ -2948,13 +2948,159 @@
     return out;
   }
 
+  function hitoriSolve(grid) {
+    var n = grid.length;
+    var total = n * n;
+    var state = [];
+    for (var i = 0; i < total; i++) state.push(0); // 0 unknown,1 white,2 black
+    var solved = null;
+
+    function idx(r,c){ return r*n+c; }
+    function nbrs(r,c){
+      var out=[]; if(r>0)out.push([r-1,c]); if(r<n-1)out.push([r+1,c]); if(c>0)out.push([r,c-1]); if(c<n-1)out.push([r,c+1]); return out;
+    }
+    function okPartial(){
+      // no adjacent blacks
+      for (var r=0;r<n;r++) for (var c=0;c<n;c++){
+        if(state[idx(r,c)]!==2) continue;
+        var ns=nbrs(r,c); for(var k=0;k<ns.length;k++){ if(state[idx(ns[k][0],ns[k][1])]===2) return false; }
+      }
+      // no duplicate whites
+      for (var r=0;r<n;r++){
+        var seen={};
+        for (var c=0;c<n;c++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) return false; seen[v]=1; } }
+      }
+      for (var c=0;c<n;c++){
+        var seen={};
+        for (var r=0;r<n;r++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) return false; seen[v]=1; } }
+      }
+      // connectivity of non-black
+      var start=-1,count=0;
+      for (var i=0;i<total;i++){ if(state[i]!==2){ count++; if(start<0) start=i; } }
+      if(count===0) return false;
+      var vis={}; vis[start]=true; var stack=[start]; var reached=0;
+      while(stack.length){ var cur=stack.pop(); reached++; var cr=Math.floor(cur/n), cc=cur%n; var ns2=nbrs(cr,cc);
+        for(var k=0;k<ns2.length;k++){ var ni=idx(ns2[k][0],ns2[k][1]); if(state[ni]!==2 && !vis[ni]){ vis[ni]=true; stack.push(ni); } }
+      }
+      return reached===count;
+    }
+    function propagate(){
+      var changed=true;
+      while(changed){
+        changed=false;
+        // adjacency: black -> neighbors white
+        for(var r=0;r<n;r++) for(var c=0;c<n;c++){
+          var i=idx(r,c); if(state[i]!==2) continue;
+          var ns=nbrs(r,c); for(var k=0;k<ns.length;k++){ var j=idx(ns[k][0],ns[k][1]); if(state[j]===2) return false; if(state[j]===0){ state[j]=1; changed=true; } }
+        }
+        // duplicates vs whites
+        for(var r=0;r<n;r++){
+          var seen={};
+          for(var c=0;c<n;c++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) return false; seen[v]=c; } }
+          for(var c=0;c<n;c++){ var i=idx(r,c); if(state[i]===0 && seen.hasOwnProperty(grid[r][c])){ state[i]=2; changed=true; } }
+        }
+        for(var c=0;c<n;c++){
+          var seen={};
+          for(var r=0;r<n;r++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) return false; seen[v]=r; } }
+          for(var r=0;r<n;r++){ var i=idx(r,c); if(state[i]===0 && seen.hasOwnProperty(grid[r][c])){ state[i]=2; changed=true; } }
+        }
+        // row/col cannot be all black
+        for(var r=0;r<n;r++){
+          var blacks=0, unk=[];
+          for(var c=0;c<n;c++){ var s=state[idx(r,c)]; if(s===2) blacks++; else if(s===0) unk.push(c); }
+          if(blacks===n) return false;
+          if(blacks===n-1 && unk.length){ for(var k=0;k<unk.length;k++){ if(state[idx(r,unk[k])]===0){ state[idx(r,unk[k])]=1; changed=true; } } }
+        }
+        for(var c=0;c<n;c++){
+          var blacks=0, unk=[];
+          for(var r=0;r<n;r++){ var s=state[idx(r,c)]; if(s===2) blacks++; else if(s===0) unk.push(r); }
+          if(blacks===n) return false;
+          if(blacks===n-1 && unk.length){ for(var k=0;k<unk.length;k++){ if(state[idx(unk[k],c)]===0){ state[idx(unk[k],c)]=1; changed=true; } } }
+        }
+        // if a value already white in line, others same value must be black
+        for(var r=0;r<n;r++){
+          var byv={};
+          for(var c=0;c<n;c++){ var v=grid[r][c]; if(!byv[v]) byv[v]=[]; byv[v].push(c); }
+          for(var vv in byv){ var cols=byv[vv], whites=0, unks=[];
+            for(var k=0;k<cols.length;k++){ var s=state[idx(r,cols[k])]; if(s===1) whites++; else if(s===0) unks.push(cols[k]); }
+            if(whites>1) return false;
+            if(whites===1){ for(var k=0;k<unks.length;k++){ if(state[idx(r,unks[k])]===0){ state[idx(r,unks[k])]=2; changed=true; } } }
+          }
+        }
+        for(var c=0;c<n;c++){
+          var byv={};
+          for(var r=0;r<n;r++){ var v=grid[r][c]; if(!byv[v]) byv[v]=[]; byv[v].push(r); }
+          for(var vv in byv){ var rows=byv[vv], whites=0, unks=[];
+            for(var k=0;k<rows.length;k++){ var s=state[idx(rows[k],c)]; if(s===1) whites++; else if(s===0) unks.push(rows[k]); }
+            if(whites>1) return false;
+            if(whites===1){ for(var k=0;k<unks.length;k++){ if(state[idx(unks[k],c)]===0){ state[idx(unks[k],c)]=2; changed=true; } } }
+          }
+        }
+      }
+      return true;
+    }
+    function dfs(){
+      if(solved) return;
+      var snap = state.slice();
+      if(!propagate() || !okPartial()){ state = snap; return; }
+      // pick best unknown
+      var best=-1, bestScore=-1;
+      for(var r=0;r<n;r++) for(var c=0;c<n;c++){
+        var i=idx(r,c); if(state[i]!==0) continue;
+        var score=0, v=grid[r][c];
+        for(var cc=0;cc<n;cc++){ if(cc!==c && grid[r][cc]===v && state[idx(r,cc)]!==2) score+=2; }
+        for(var rr=0;rr<n;rr++){ if(rr!==r && grid[rr][c]===v && state[idx(rr,c)]!==2) score+=2; }
+        var ns=nbrs(r,c); for(var k=0;k<ns.length;k++){ if(state[idx(ns[k][0],ns[k][1])]===0) score++; }
+        if(score>bestScore){ bestScore=score; best=i; }
+      }
+      if(best===-1){
+        // validate complete
+        if(okPartial()){
+          // ensure no duplicates among whites
+          var ok=true;
+          for(var r=0;r<n && ok;r++){ var seen={}; for(var c=0;c<n;c++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) ok=false; seen[v]=1; } } }
+          for(var c=0;c<n && ok;c++){ var seen={}; for(var r=0;r<n;r++){ var i=idx(r,c); if(state[i]===1){ var v=grid[r][c]; if(seen[v]) ok=false; seen[v]=1; } } }
+          if(ok) solved = state.slice();
+        }
+        state=snap; return;
+      }
+      // try white then black
+      var order=[1,2];
+      for(var oi=0;oi<order.length;oi++){
+        state = snap.slice();
+        state[best] = order[oi];
+        dfs();
+        if(solved) return;
+      }
+      state = snap;
+    }
+    dfs();
+    if(!solved) return null;
+    // return marks array: 1=shade(black), 0=keep
+    var out=[];
+    for(var i=0;i<total;i++) out.push(solved[i]===2 ? 1 : 0);
+    return out;
+  }
+
+  var _hitoriSolutionCache = {};
+  function hitoriGetSolution(state) {
+    var key = state.mode + "|" + state.puzzleIndex;
+    if(_hitoriSolutionCache[key]) return _hitoriSolutionCache[key];
+    var sol = hitoriSolve(state.grid);
+    if(sol) _hitoriSolutionCache[key] = sol;
+    return sol;
+  }
+
   function hitoriAnalyze(state) {
     var n = state.n;
     var grid = state.grid;
     var marks = state.marks;
-    var conflicts = {}; // bad shaded cells only
+    var conflicts = {}; // bad shaded cells only (vs solution)
     var errors = [];
-    // rule 1: adjacent blacks
+    var solution = hitoriGetSolution(state);
+
+    // rule checks for messages
+    // adjacency
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
         var i = hitoriIdx(r, c, n);
@@ -2963,98 +3109,71 @@
         for (var k = 0; k < nbrs.length; k++) {
           var j = hitoriIdx(nbrs[k][0], nbrs[k][1], n);
           if (marks[j] === 1) {
-            conflicts[i] = true; conflicts[j] = true;
             errors.push("adjacent");
           }
         }
       }
     }
-    // rule 2: duplicates among non-black in rows/cols (unshaded cells are the problem)
+    // duplicates among non-black
     function checkLine(indices) {
       var seen = {};
       for (var k = 0; k < indices.length; k++) {
         var idx = indices[k];
-        if (marks[idx] === 1) continue; // shaded ignored
+        if (marks[idx] === 1) continue;
         var v = grid[Math.floor(idx / n)][idx % n];
         if (!seen[v]) seen[v] = [];
         seen[v].push(idx);
       }
       for (var v in seen) {
-        if (seen[v].length > 1) {
-          errors.push("duplicate");
-        }
+        if (seen[v].length > 1) errors.push("duplicate");
       }
     }
-    for (var r = 0; r < n; r++) {
-      var row = [];
-      for (var c = 0; c < n; c++) row.push(hitoriIdx(r, c, n));
-      checkLine(row);
-    }
-    for (var c = 0; c < n; c++) {
-      var col = [];
-      for (var r = 0; r < n; r++) col.push(hitoriIdx(r, c, n));
-      checkLine(col);
-    }
-    // rule 3: white connectivity
-    var whiteCount = 0;
-    var start = -1;
-    for (var i = 0; i < marks.length; i++) {
-      if (marks[i] !== 1) { whiteCount++; if (start < 0) start = i; }
-    }
+    for (var r = 0; r < n; r++) { var row = []; for (var c = 0; c < n; c++) row.push(hitoriIdx(r, c, n)); checkLine(row); }
+    for (var c = 0; c < n; c++) { var col = []; for (var r = 0; r < n; r++) col.push(hitoriIdx(r, c, n)); checkLine(col); }
+    // connectivity
+    var whiteCount = 0, start = -1;
+    for (var i = 0; i < marks.length; i++) { if (marks[i] !== 1) { whiteCount++; if (start < 0) start = i; } }
     var connectedOk = true;
     if (whiteCount === 0) { connectedOk = false; }
     else {
-      var seenC = {};
-      var stack = [start];
-      seenC[start] = true;
-      var reached = 0;
-      while (stack.length) {
-        var cur = stack.pop();
-        reached++;
-        var cr = Math.floor(cur / n), cc = cur % n;
-        var nbrs2 = hitoriNeighbors(cr, cc, n);
-        for (var k = 0; k < nbrs2.length; k++) {
-          var ni = hitoriIdx(nbrs2[k][0], nbrs2[k][1], n);
-          if (marks[ni] !== 1 && !seenC[ni]) { seenC[ni] = true; stack.push(ni); }
-        }
-      }
+      var seenC = {}; var stack = [start]; seenC[start] = true; var reached = 0;
+      while (stack.length) { var cur = stack.pop(); reached++; var cr = Math.floor(cur / n), cc = cur % n; var nbrs2 = hitoriNeighbors(cr, cc, n);
+        for (var k = 0; k < nbrs2.length; k++) { var ni = hitoriIdx(nbrs2[k][0], nbrs2[k][1], n); if (marks[ni] !== 1 && !seenC[ni]) { seenC[ni] = true; stack.push(ni); } } }
       if (reached !== whiteCount) { connectedOk = false; errors.push("disconnected"); }
     }
-    // solved?
-    var hasDuplicates = false;
-    for (var r = 0; r < n && !hasDuplicates; r++) {
-      var seenR = {};
-      for (var c = 0; c < n; c++) {
-        var i = hitoriIdx(r, c, n);
-        if (marks[i] === 1) continue;
-        var v = grid[r][c];
-        if (seenR[v]) hasDuplicates = true;
-        seenR[v] = true;
+
+    // determine wrong shaded cells vs solution (this is what user asked for)
+    if (solution) {
+      for (var i = 0; i < marks.length; i++) {
+        if (marks[i] === 1 && solution[i] !== 1) conflicts[i] = true;
       }
-    }
-    for (var c = 0; c < n && !hasDuplicates; c++) {
-      var seenCol = {};
+    } else {
+      // fallback: mark adjacent-shaded as conflicts
       for (var r = 0; r < n; r++) {
-        var i = hitoriIdx(r, c, n);
-        if (marks[i] === 1) continue;
-        var v = grid[r][c];
-        if (seenCol[v]) hasDuplicates = true;
-        seenCol[v] = true;
-      }
-    }
-    var hasAdjacentBlack = false;
-    for (var r = 0; r < n && !hasAdjacentBlack; r++) {
-      for (var c = 0; c < n; c++) {
-        var i = hitoriIdx(r, c, n);
-        if (marks[i] !== 1) continue;
-        var nbrs3 = hitoriNeighbors(r, c, n);
-        for (var k = 0; k < nbrs3.length; k++) {
-          if (marks[hitoriIdx(nbrs3[k][0], nbrs3[k][1], n)] === 1) hasAdjacentBlack = true;
+        for (var c = 0; c < n; c++) {
+          var i2 = hitoriIdx(r, c, n);
+          if (marks[i2] !== 1) continue;
+          var nbrs3 = hitoriNeighbors(r, c, n);
+          for (var k = 0; k < nbrs3.length; k++) { var j2 = hitoriIdx(nbrs3[k][0], nbrs3[k][1], n); if (marks[j2] === 1) { conflicts[i2]=true; conflicts[j2]=true; } }
         }
       }
     }
-    var solved = !hasDuplicates && !hasAdjacentBlack && connectedOk && whiteCount > 0;
-    return { conflicts: conflicts, errors: errors, solved: solved, connectedOk: connectedOk };
+
+    // solved = matches solution exactly (or rule-solved)
+    var solved = false;
+    if (solution) {
+      solved = true;
+      for (var i = 0; i < marks.length; i++) { if ((marks[i] === 1 ? 1 : 0) !== solution[i]) { solved = false; break; } }
+    } else {
+      var hasDuplicates = false;
+      for (var r = 0; r < n && !hasDuplicates; r++) { var seenR = {}; for (var c = 0; c < n; c++) { var i = hitoriIdx(r,c,n); if (marks[i]===1) continue; var v=grid[r][c]; if(seenR[v]) hasDuplicates=true; seenR[v]=true; } }
+      for (var c = 0; c < n && !hasDuplicates; c++) { var seenCol = {}; for (var r = 0; r < n; r++) { var i = hitoriIdx(r,c,n); if (marks[i]===1) continue; var v=grid[r][c]; if(seenCol[v]) hasDuplicates=true; seenCol[v]=true; } }
+      var hasAdj = false;
+      for (var r = 0; r < n && !hasAdj; r++) { for (var c = 0; c < n; c++) { var i=hitoriIdx(r,c,n); if(marks[i]!==1) continue; var ns=hitoriNeighbors(r,c,n); for(var k=0;k<ns.length;k++){ if(marks[hitoriIdx(ns[k][0],ns[k][1],n)]===1) hasAdj=true; } } }
+      solved = !hasDuplicates && !hasAdj && connectedOk && whiteCount > 0;
+    }
+
+    return { conflicts: conflicts, errors: errors, solved: solved, connectedOk: connectedOk, solution: solution };
   }
 
   function hitoriCheckWin(tab, helpers) {
@@ -3140,38 +3259,29 @@
     if (state.status !== "playing") return false;
     var result = hitoriAnalyze(state);
     state.checked = true;
-    // only mark shaded cells that are actually wrong (adjacent-touch)
-    state.conflictCells = result.conflicts;
+    state.conflictCells = result.conflicts || {};
     if (result.solved) {
-      // mark all shaded as correct (conflicts already empty)
       finishHitori(tab, helpers);
       return true;
     }
-    var badShaded = Object.keys(result.conflicts).length;
-    if (badShaded > 0 || !result.connectedOk || result.errors.indexOf("duplicate") >= 0) {
-      state.mistakes++;
-      var parts = [];
-      var hasAdj = false, hasDup = false, hasDisc = false;
-      for (var k = 0; k < result.errors.length; k++) {
-        if (result.errors[k] === "adjacent") hasAdj = true;
-        if (result.errors[k] === "duplicate") hasDup = true;
-        if (result.errors[k] === "disconnected") hasDisc = true;
-      }
-      if (hasAdj) parts.push("shaded cells touching");
-      if (hasDup) parts.push("duplicates remain");
-      if (hasDisc) parts.push("white area disconnected");
-      state.message = "Not solved: " + (parts.join(", ") || "rule violation") + ". Wrong shaded = red, correct shaded = green.";
-      if (state.mistakes >= state.maxMistakes) {
-        failHitori(tab, helpers);
-        return true;
-      }
-    } else {
-      state.message = "Something's off. Check duplicates and connectivity.";
-      state.mistakes++;
-      if (state.mistakes >= state.maxMistakes) {
-        failHitori(tab, helpers);
-        return true;
-      }
+    var badShaded = Object.keys(state.conflictCells).length;
+    state.mistakes++;
+    var parts = [];
+    var hasAdj = false, hasDup = false, hasDisc = false;
+    for (var k = 0; k < result.errors.length; k++) {
+      if (result.errors[k] === "adjacent") hasAdj = true;
+      if (result.errors[k] === "duplicate") hasDup = true;
+      if (result.errors[k] === "disconnected") hasDisc = true;
+    }
+    if (hasAdj) parts.push("shaded cells touching");
+    if (hasDup) parts.push("duplicates remain");
+    if (hasDisc) parts.push("white area disconnected");
+    if (badShaded > 0) parts.push(badShaded + " shaded cell(s) wrong");
+    if (!parts.length) parts.push("not matching solution yet");
+    state.message = "Not solved: " + parts.join(", ") + ". Wrong shaded = red, correct shaded = green.";
+    if (state.mistakes >= state.maxMistakes) {
+      failHitori(tab, helpers);
+      return true;
     }
     if (helpers && typeof helpers.render === "function") helpers.render();
     return true;
