@@ -2832,6 +2832,12 @@
     return { n: pack.n, grid: list[idx], index: idx };
   }
 
+  function hitoriCountShaded(state) {
+    var c = 0;
+    for (var i = 0; i < state.marks.length; i++) if (state.marks[i] === 1) c++;
+    return c;
+  }
+
   function createHitoriState(mode) {
     var m = HITORI_MODES[mode] ? mode : null;
     var cfg = hitoriModeConfig(m || "easy");
@@ -2840,7 +2846,7 @@
     var total = n * n;
     var marks = [];
     for (var i = 0; i < total; i++) marks.push(0); // 0 none, 1 black(shaded), 2 circle(keep)
-    return {
+    var st = {
       mode: m,
       n: n,
       grid: pick.grid,
@@ -2859,8 +2865,14 @@
       bestTimeMs: loadBestScore("hitori_" + (m || "easy")),
       lastResult: null,
       conflictCells: {},
-      checked: false
+      checked: false,
+      targetShaded: 0
     };
+    if (m) {
+      var sol = hitoriGetSolution(st);
+      st.targetShaded = sol ? sol.filter(function(x){return x===1;}).length : 0;
+    }
+    return st;
   }
 
   function ensureHitoriState(tab) {
@@ -2931,8 +2943,11 @@
       bestTimeMs: best,
       lastResult: null,
       conflictCells: {},
-      checked: false
+      checked: false,
+      targetShaded: 0
     };
+    var sol = hitoriGetSolution(tab.hitoriState);
+    tab.hitoriState.targetShaded = sol ? sol.filter(function(x){return x===1;}).length : 0;
     hitoriStartTick(tab);
     if (helpers && typeof helpers.render === "function") helpers.render();
   }
@@ -3231,15 +3246,37 @@
     if (state.status !== "playing") return false;
     if (index < 0 || index >= state.marks.length) return false;
     state.selected = index;
+    var shadedCount = hitoriCountShaded(state);
+    var limit = state.targetShaded || 0;
     if (mode === "shade") {
       // cycle: none -> black -> none (right-click / shade mode)
-      state.marks[index] = state.marks[index] === 1 ? 0 : 1;
+      if (state.marks[index] === 1) {
+        state.marks[index] = 0;
+      } else {
+        if (limit > 0 && shadedCount >= limit) {
+          state.message = "Batas tercapai: maksimal " + limit + " angka yang bisa dihilangkan.";
+          if (helpers && typeof helpers.render === "function") helpers.render();
+          return true;
+        }
+        state.marks[index] = 1;
+      }
     } else if (mode === "circle") {
       state.marks[index] = state.marks[index] === 2 ? 0 : 2;
     } else {
       // left click default: none -> black -> circle -> none
       var cur = state.marks[index];
-      state.marks[index] = cur === 0 ? 1 : (cur === 1 ? 2 : 0);
+      if (cur === 0) {
+        if (limit > 0 && shadedCount >= limit) {
+          state.message = "Batas tercapai: maksimal " + limit + " angka yang bisa dihilangkan.";
+          if (helpers && typeof helpers.render === "function") helpers.render();
+          return true;
+        }
+        state.marks[index] = 1;
+      } else if (cur === 1) {
+        state.marks[index] = 2;
+      } else {
+        state.marks[index] = 0;
+      }
     }
     state.conflictCells = {};
     state.checked = false;
@@ -3562,6 +3599,17 @@
 
     var mistakesText = state.maxMistakes >= 999 ? String(state.mistakes) : (state.mistakes + "/" + state.maxMistakes);
     var hintBtnColor = state.hintsLeft > 0 ? "#7ff3ea" : "#55606f";
+    var shadedCount = hitoriCountShaded(state);
+    var target = state.targetShaded || 0;
+    var correctShaded = 0;
+    if (state.checked) {
+      var solHud = hitoriGetSolution(state);
+      if (solHud) {
+        for (var si = 0; si < state.marks.length; si++) {
+          if (state.marks[si] === 1 && solHud[si] === 1) correctShaded++;
+        }
+      }
+    }
 
     return (
       '<div style="height:100%;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">' +
@@ -3571,7 +3619,8 @@
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;">' +
       '<div style="font-size:11px;color:#8b98a8;">TIME <span data-game-hud="hitori-time" style="color:#ffd866;font-weight:700;">' + hitoriFormatTime(elapsed) + '</span></div>' +
       '<div style="font-size:11px;color:#8b98a8;">MODE <span style="color:' + modeAccent + ';font-weight:700;">' + cfg.label + ' ' + state.n + '×' + state.n + '</span></div>' +
-      '<div style="font-size:11px;color:#8b98a8;">BEST <span style="color:#7ee787;font-weight:700;">' + bestText + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">SHADED <span style="color:#d7dde5;font-weight:700;">' + shadedCount + '/' + target + '</span></div>' +
+      '<div style="font-size:11px;color:#8b98a8;">CORRECT <span style="color:#7ee787;font-weight:700;">' + (state.checked ? (correctShaded + '/' + target) : ('-/' + target)) + '</span></div>' +
       '<div style="font-size:11px;color:#8b98a8;">MISTAKES <span style="color:#ff6b8a;font-weight:700;">' + mistakesText + '</span></div>' +
       '<div style="font-size:11px;color:#8b98a8;">HINTS <span style="color:' + hintBtnColor + ';font-weight:700;">' + state.hintsLeft + '</span></div>' +
       '</div>' +
@@ -3606,6 +3655,7 @@
       '<div><span style="color:#ffd866;">Shaded numbers are hidden</span>.</div>' +
       '<div><span style="color:#38f9d7;">Enter</span> check · <span style="color:#38f9d7;">N</span> new · <span style="color:#38f9d7;">H</span> hint</div>' +
       '<div><span style="color:#39d98a;">Green</span>=correct shaded · <span style="color:#ff6b8a;">Red</span>=wrong shaded</div>' +
+      '<div>Max shaded = target (can\'t over-shade).</div>' +
       '</div></div>' +
       '</div></div></div>'
     );
