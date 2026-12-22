@@ -3660,6 +3660,545 @@
       '</div></div></div>'
     );
   }
+
+  // =========================================================================
+  // SNAKE (chaotic/troll mode)
+  // =========================================================================
+
+  var SNAKE_BASE_MS = 130;
+  var SNAKE_JUMPSCARE_MS = 650;
+  var SNAKE_ASSETS = [
+    "assets/567bc56fa0250af30d3d006391229bb1-8ipqq.webp",
+    "assets/ccbab2f3d2aff3753fb94ea96b71534e-gm12h.webp",
+    "assets/kucing-kucing-meme-uxvei.webp"
+  ];
+  var SNAKE_TAUNTS = [
+    "Skill issue detected.",
+    "Santai… katanya pro.",
+    "Itu ular atau mie instan?",
+    "Controller kamu ngantuk?",
+    "JANGAN PANIK (panik).",
+    "Kecepetan? perasaan aja.",
+    "HAHAHAHAAA",
+    "Ups. Jumpscare dikit.",
+    "Tetap tenang. (bohong)"
+  ];
+
+  function snakeKey(r,c){ return r+","+c; }
+  function snakeRandInt(n){ return Math.floor(Math.random()*n); }
+  function snakePick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function snakeBoardSize(){
+    var w = (typeof window !== "undefined" && window.innerWidth) ? window.innerWidth : 1200;
+    var h = (typeof window !== "undefined" && window.innerHeight) ? window.innerHeight : 800;
+    if (!isFinite(w) || w <= 0) w = 1200;
+    if (!isFinite(h) || h <= 0) h = 800;
+    // match the CSS breakpoint: <=820px -> controls below, arena on top
+    var isMobile = w <= 820;
+    var cell = isMobile ? 18 : 22;
+    var availW = Math.max(240, w - (isMobile ? 20 : 270));
+    var availH = isMobile ? Math.max(200, Math.floor(h * 0.56) - 10) : Math.max(220, h - 150);
+    var cols = Math.max(12, Math.floor(availW / cell));
+    var rows = Math.max(9, Math.floor(availH / cell));
+    var maxCols = isMobile ? 32 : 80;
+    var maxRows = isMobile ? 34 : 52;
+    cols = Math.min(cols, maxCols);
+    rows = Math.min(rows, maxRows);
+    return { cols: cols, rows: rows, cell: cell };
+  }
+
+  function snakeArenaSize(){
+    if(typeof document === "undefined") return null;
+    var root = document.querySelector('[data-game-root="snake"]');
+    var arena = root && root.querySelector(".snake-arena");
+    if(!arena) return null;
+    var w = arena.clientWidth, h = arena.clientHeight;
+    if(!isFinite(w) || !isFinite(h) || w < 40 || h < 40) return null;
+    return { w: w, h: h };
+  }
+
+  function snakeDimsFor(w, h){
+    var isMobile = (typeof window !== "undefined" && window.innerWidth) ? window.innerWidth <= 820 : false;
+    var cell = isMobile ? 18 : 22;
+    var cols = Math.max(12, Math.min(isMobile ? 32 : 80, Math.floor((w - 16) / cell)));
+    var rows = Math.max(9, Math.min(isMobile ? 34 : 52, Math.floor((h - 16) / cell)));
+    return { cols: cols, rows: rows, cell: cell };
+  }
+
+  function snakePreferredSize(){
+    var box = snakeArenaSize();
+    if(box) return snakeDimsFor(box.w, box.h);
+    return snakeBoardSize();
+  }
+
+  function snakeFitToArena(tab, force){
+    var state = tab && tab.snakeState;
+    if(!state) return false;
+    var size = snakePreferredSize();
+    if(size.cols === state.cols && size.rows === state.rows) return false;
+    if(!force && state.status === "playing"){
+      if(Math.abs(size.cols - state.cols) < 3 && Math.abs(size.rows - state.rows) < 2) return false;
+    }
+    state.cols = size.cols;
+    state.rows = size.rows;
+    state.cell = size.cell;
+    if(state.status === "ready" || state.status === "playing"){
+      var midR = Math.floor(state.rows/2);
+      var midC = Math.floor(state.cols/2);
+      state.snake = [{r:midR,c:midC},{r:midR,c:Math.max(0,midC-1)},{r:midR,c:Math.max(0,midC-2)}];
+      state.dir = {r:0,c:1};
+      state.pendingDir = {r:0,c:1};
+      snakeSpawnFood(state);
+      if(state.status === "playing") state.taunt = "Arena menyesuaikan. Hidup tidak adil.";
+    } else {
+      state.food.r = Math.min(state.food.r, state.rows - 1);
+      state.food.c = Math.min(state.food.c, state.cols - 1);
+    }
+    return true;
+  }
+
+  function snakeRelayout(tab){
+    if(!snakeFitToArena(tab, true)) return;
+    var h = tab._snakeHelpers || window.__snakeHelpers;
+    if(h && typeof h.render === "function") h.render();
+  }
+
+  (function bindSnakeResize(){
+    if(typeof window === "undefined" || !window.addEventListener) return;
+    var rid = null;
+    window.addEventListener("resize", function(){
+      if(rid) clearTimeout(rid);
+      rid = setTimeout(function(){
+        var tab = window.__snakeActiveTab;
+        if(!tab || !tab.snakeState) return;
+        var st = tab.snakeState.status;
+        if(st !== "playing" && st !== "ready") return;
+        snakeRelayout(tab);
+      }, 200);
+    });
+  })();
+
+  function snakeSpawnFood(state){
+    var taken = {};
+    for (var i=0;i<state.snake.length;i++) taken[snakeKey(state.snake[i].r,state.snake[i].c)] = true;
+    var free = [];
+    for (var r=0;r<state.rows;r++) for (var c=0;c<state.cols;c++) if(!taken[snakeKey(r,c)]) free.push({r:r,c:c});
+    state.food = free.length ? free[snakeRandInt(free.length)] : {r:0,c:0};
+    // randomize food "personality"
+    var roll = Math.random();
+    state.foodType = roll < 0.18 ? "cursed" : (roll < 0.35 ? "gold" : "normal");
+  }
+
+  function createSnakeState(){
+    var size = snakePreferredSize();
+    var cols = size.cols, rows = size.rows;
+    var midR = Math.floor(rows/2);
+    var midC = Math.floor(cols/2);
+    var snake = [{r:midR,c:midC},{r:midR,c:Math.max(0,midC-1)},{r:midR,c:Math.max(0,midC-2)}];
+    var s = {
+      cols: cols,
+      rows: rows,
+      cell: size.cell,
+      snake: snake,
+      dir: {r:0,c:1},
+      pendingDir: {r:0,c:1},
+      food: {r:3,c:3},
+      foodType: "normal",
+      score: 0,
+      bestScore: loadBestScore("snake"),
+      status: "ready", // ready|playing|paused|gameover
+      tickId: null,
+      speedMs: SNAKE_BASE_MS,
+      baseSpeedMs: SNAKE_BASE_MS,
+      boostUntil: 0,
+      nextJumpscareAt: 0,
+      jumpscareUntil: 0,
+      jumpscareImg: SNAKE_ASSETS[0],
+      shakeUntil: 0,
+      taunt: "Tekan Start. Jangan percaya apa pun.",
+      lastEvent: "",
+      combo: 0
+    };
+    snakeSpawnFood(s);
+    return s;
+  }
+
+  function ensureSnakeState(tab){
+    if(!tab.snakeState) tab.snakeState = createSnakeState();
+    return tab.snakeState;
+  }
+
+  function stopSnakeTick(state){
+    if(state.tickId){ clearInterval(state.tickId); state.tickId = null; }
+  }
+
+  function snakeCurrentSpeed(state){
+    var now = Date.now();
+    return now < state.boostUntil ? Math.max(38, Math.floor(state.baseSpeedMs * 0.35)) : state.baseSpeedMs;
+  }
+
+  function snakeSchedule(tab){
+    var state = ensureSnakeState(tab);
+    stopSnakeTick(state);
+    if(state.status !== "playing") return;
+    state.speedMs = snakeCurrentSpeed(state);
+    state.tickId = setInterval(function(){
+      if(state.status !== "playing"){ stopSnakeTick(state); return; }
+      var now = Date.now();
+      // random troll speed burst
+      if(now >= state.nextJumpscareAt){
+        snakeTriggerJumpscare(tab);
+      }
+      // if speed changed (boost ended), reschedule
+      var desired = snakeCurrentSpeed(state);
+      if(desired !== state.speedMs){
+        snakeSchedule(tab);
+        return;
+      }
+      snakeStep(tab);
+    }, state.speedMs);
+  }
+
+  function snakeTriggerJumpscare(tab){
+    var state = ensureSnakeState(tab);
+    var now = Date.now();
+    state.jumpscareImg = snakePick(SNAKE_ASSETS);
+    state.jumpscareUntil = now + SNAKE_JUMPSCARE_MS;
+    state.shakeUntil = now + 450;
+    state.boostUntil = now + 900; // short burst of speed
+    state.taunt = snakePick(SNAKE_TAUNTS);
+    state.lastEvent = "JUMPSCARE SPEED BOOST";
+    // next scare in 4-9 seconds
+    state.nextJumpscareAt = now + 4000 + snakeRandInt(5000);
+    // reschedule immediately so boost applies
+    snakeSchedule(tab);
+    var _rh2 = (tab && tab._snakeHelpers) || window.__snakeHelpers;
+    if (_rh2 && typeof _rh2.render === "function") _rh2.render();
+    snakeDraw(tab);
+    setTimeout(function(){
+      if(state.status !== "playing" && state.status !== "paused") return;
+      var h = (tab && tab._snakeHelpers) || window.__snakeHelpers;
+      if(h && typeof h.render === "function") h.render();
+      snakeDraw(tab);
+    }, SNAKE_JUMPSCARE_MS + 40);
+  }
+
+  function snakeSetDir(state, dir){
+    if(state.status !== "playing") return false;
+    var cur = state.dir;
+    if(cur.r + dir.r === 0 && cur.c + dir.c === 0) return false; // no reverse
+    state.pendingDir = dir;
+    return true;
+  }
+
+  function snakeEnd(tab, helpers){
+    var state = ensureSnakeState(tab);
+    state.status = "gameover";
+    stopSnakeTick(state);
+    if(state.score > state.bestScore){
+      state.bestScore = state.score;
+      saveBestScore("snake", state.score);
+    }
+    state.taunt = "MATI. Terus bilang 'lag' ya? 😭";
+    state.lastEvent = "GAME OVER";
+    if(helpers && typeof helpers.render === "function") helpers.render();
+    snakeDraw(tab);
+  }
+
+  function snakeStep(tab){
+    var state = ensureSnakeState(tab);
+    if(state.status !== "playing") return;
+    state.dir = state.pendingDir;
+    var head = state.snake[0];
+    var nr = head.r + state.dir.r;
+    var nc = head.c + state.dir.c;
+    // wrap-around walls? no, walls kill. chaos comes elsewhere.
+    if(nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols){
+      snakeEnd(tab, (tab && tab._snakeHelpers) || window.__snakeHelpers);
+      return;
+    }
+    var willGrow = (nr === state.food.r && nc === state.food.c);
+    var bodyToCheck = state.snake.slice(0, willGrow ? state.snake.length : state.snake.length - 1);
+    for(var i=0;i<bodyToCheck.length;i++){
+      if(bodyToCheck[i].r === nr && bodyToCheck[i].c === nc){
+        snakeEnd(tab, (tab && tab._snakeHelpers) || window.__snakeHelpers);
+        return;
+      }
+    }
+    state.snake.unshift({r:nr,c:nc});
+    if(willGrow){
+      var gained = state.foodType === "gold" ? 30 : (state.foodType === "cursed" ? 15 : 10);
+      state.score += gained;
+      state.combo += 1;
+      state.lastEvent = state.foodType === "cursed" ? "+15 (makanan terkutuk)" : (state.foodType === "gold" ? "+30 (makanan sultan)" : "+10");
+      // cursed food makes it silly
+      if(state.foodType === "cursed"){
+        state.taunt = snakePick(["Makanan itu haram bro.", "Kenapa dimakan?!", "Enak? itu kabel.", "Kamu barusan makan bug."]);
+        state.shakeUntil = Date.now() + 250;
+        // slight permanent speed up
+        state.baseSpeedMs = Math.max(70, state.baseSpeedMs - 4);
+      } else if(state.foodType === "gold"){
+        state.taunt = snakePick(["SULTAN!", "Mewah banget makannya.", "Cuan +30."]);
+      } else {
+        if(state.combo % 4 === 0) state.taunt = snakePick(["NAH GITU.", "Oke oke bisa.", "Lanjutkan sebelum jatuh."]);
+      }
+      // occasional fakeout: teleport food spawn is normal but sometimes speed bump
+      if(Math.random() < 0.18 && Date.now() > state.boostUntil){
+        state.boostUntil = Date.now() + 350;
+        state.lastEvent = "MICRO PANIC SPEED";
+      }
+      snakeSpawnFood(state);
+      // gentle difficulty ramp
+      if(state.score % 50 === 0) state.baseSpeedMs = Math.max(65, state.baseSpeedMs - 3);
+      snakeSchedule(tab);
+      var _rh = (tab && tab._snakeHelpers) || window.__snakeHelpers;
+      if(_rh && typeof _rh.render === "function") _rh.render();
+      snakeDraw(tab);
+    } else {
+      state.snake.pop();
+      snakeDraw(tab);
+    }
+  }
+
+  function startSnake(tab, helpers){
+    var state = ensureSnakeState(tab);
+    tab._snakeHelpers = helpers || tab._snakeHelpers; window.__snakeHelpers = tab._snakeHelpers;
+    var size = snakePreferredSize();
+    state.cols = size.cols; state.rows = size.rows; state.cell = size.cell;
+    var midR = Math.floor(state.rows/2);
+    var midC = Math.floor(state.cols/2);
+    state.snake = [{r:midR,c:midC},{r:midR,c:Math.max(0,midC-1)},{r:midR,c:Math.max(0,midC-2)}];
+    state.dir = {r:0,c:1};
+    state.pendingDir = {r:0,c:1};
+    state.score = 0;
+    state.status = "playing";
+    state.baseSpeedMs = SNAKE_BASE_MS;
+    state.boostUntil = 0;
+    state.jumpscareUntil = 0;
+    state.shakeUntil = 0;
+    state.combo = 0;
+    state.lastEvent = "GO! (" + state.cols + "x" + state.rows + ")";
+    state.taunt = snakePick(["Semoga jantung kuat.", "Jangan kaget ya. (kaget).", "Ular ini ada trust issue."]);
+    state.nextJumpscareAt = Date.now() + 3500 + snakeRandInt(3000);
+    snakeSpawnFood(state);
+    snakeSchedule(tab);
+    if(helpers && typeof helpers.render === "function") helpers.render();
+    snakeDraw(tab);
+  }
+
+  function toggleSnakePause(tab, helpers){
+    var state = ensureSnakeState(tab);
+    if(state.status === "playing"){
+      state.status = "paused"; stopSnakeTick(state); state.taunt = "Pause. Ambil napas, pejuang.";
+    } else if(state.status === "paused"){
+      state.status = "playing"; state.nextJumpscareAt = Math.max(state.nextJumpscareAt, Date.now()+1200); snakeSchedule(tab); state.taunt = "Lanjut. Semoga selamat.";
+    }
+    if(helpers && typeof helpers.render === "function") helpers.render();
+    snakeDraw(tab);
+  }
+
+  function renderSnakeBoard(state){
+    return '<canvas class="snake-canvas" data-snake-canvas aria-label="snake arena"></canvas>';
+  }
+
+  function snakeDraw(tab){
+    var state = tab && tab.snakeState;
+    if(!state) return;
+    var root = (typeof document !== "undefined") ? document.querySelector('[data-game-root="snake"]') : null;
+    if(!root) return;
+    var canvas = root.querySelector('[data-snake-canvas]');
+    if(!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = canvas.clientWidth || rect.width;
+    var H = canvas.clientHeight || rect.height;
+    if(W < 8 || H < 8) return;
+    var dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+    var pxW = Math.max(1, Math.round(W * dpr));
+    var pxH = Math.max(1, Math.round(H * dpr));
+    if(canvas.width !== pxW || canvas.height !== pxH){ canvas.width = pxW; canvas.height = pxH; }
+    var ctx = canvas.getContext("2d");
+    if(!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var now = Date.now();
+    var boosted = now < state.boostUntil;
+    var scare = now < state.jumpscareUntil;
+    var shaking = now < state.shakeUntil;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0b0f14";
+    ctx.fillRect(0, 0, W, H);
+    var pad = Math.max(4, Math.min(10, Math.round(Math.min(W, H) * 0.012)));
+    var gw = W - pad * 2, gh = H - pad * 2;
+    var cwid = gw / state.cols, chei = gh / state.rows;
+    var gap = Math.max(1, Math.min(3, Math.min(cwid, chei) * 0.12));
+    var cellW = Math.max(1, cwid - gap), cellH = Math.max(1, chei - gap);
+    var headKey = snakeKey(state.snake[0].r, state.snake[0].c);
+    var bodyMap = {};
+    for(var i = 1; i < state.snake.length; i++) bodyMap[snakeKey(state.snake[i].r, state.snake[i].c)] = true;
+    var foodKey = snakeKey(state.food.r, state.food.c);
+    for(var r = 0; r < state.rows; r++){
+      for(var c = 0; c < state.cols; c++){
+        var x = pad + c * cwid + gap / 2;
+        var y = pad + r * chei + gap / 2;
+        var k = snakeKey(r, c);
+        var fill = "#141a22", stroke = "#1d2733";
+        if(k === headKey){ fill = boosted ? "#ffbf47" : "#7ff3ea"; stroke = "#9ffff7"; }
+        else if(bodyMap[k]){ fill = boosted ? "#ff8c42" : "#2f9e8f"; stroke = "#48c9b8"; }
+        else if(k === foodKey){
+          if(state.foodType === "gold"){ fill = "#3a2d12"; stroke = "#ffd866"; }
+          else if(state.foodType === "cursed"){ fill = "#2a1320"; stroke = "#ff6b8a"; }
+          else { fill = "#1f2d18"; stroke = "#7ee787"; }
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, cellW, cellH);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
+      }
+    }
+    if(state.food.r >= 0 && state.food.r < state.rows && state.food.c >= 0 && state.food.c < state.cols){
+      var emoji = state.foodType === "gold" ? "💰" : (state.foodType === "cursed" ? "☠️" : "🍎");
+      var fx = pad + state.food.c * cwid + cwid / 2;
+      var fy = pad + state.food.r * chei + chei / 2;
+      ctx.font = Math.max(8, Math.round(Math.min(cellW, cellH) * 0.8)) + "px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(emoji, fx, fy);
+    }
+    canvas.style.borderColor = boosted ? "#ff6b8a" : "#2a3340";
+    canvas.style.boxShadow = boosted ? "0 0 0 1px #ff6b8a,0 0 26px rgba(255,107,138,0.3)" : "none";
+    var layout = root.querySelector(".snake-layout");
+    if(layout){
+      if(shaking) layout.style.transform = "translate(" + (Math.random() > 0.5 ? 3 : -3) + "px," + (Math.random() > 0.5 ? -2 : 2) + "px) rotate(" + (Math.random() > 0.5 ? 0.35 : -0.35) + "deg)";
+      else layout.style.transform = "";
+    }
+    var speedEl = root.querySelector("[data-snake-speed]");
+    if(speedEl){
+      speedEl.textContent = boosted ? "PANIC!!" : "normal";
+      speedEl.style.color = boosted ? "#ff6b8a" : "#7ff3ea";
+    }
+    if(!scare){
+      var scareEl = root.querySelector(".snake-scare");
+      if(scareEl) scareEl.remove();
+    }
+  }
+
+  function renderSnakeJumpscare(state){
+    if(Date.now() >= state.jumpscareUntil) return "";
+    return '<div class="snake-scare">'
+      + '<img src="' + state.jumpscareImg + '" alt="boo" style="width:min(72%,340px);max-height:88%;object-fit:contain;filter:contrast(1.1) saturate(1.1) drop-shadow(0 0 18px rgba(255,0,80,0.55));transform:rotate(' + (Math.random()>0.5?2:-2) + 'deg) scale(1.03);" />'
+      + '</div>';
+  }
+
+  function renderSnake(tab){
+    window.__snakeActiveTab = tab;
+    var state = ensureSnakeState(tab);
+    if(typeof setTimeout === "function") setTimeout(function(){
+      var changed = snakeFitToArena(tab, false);
+      if(changed){
+        var h = (tab && tab._snakeHelpers) || window.__snakeHelpers;
+        if(h && typeof h.render === "function"){ h.render(); return; }
+      }
+      snakeDraw(tab);
+    }, 0);
+    var statusLabel = {
+      ready: '<span style="color:#ffd866;">READY</span>',
+      playing: '<span style="color:#a6e22e;">PLAYING</span>',
+      paused: '<span style="color:#6ea8ff;">PAUSED</span>',
+      gameover: '<span style="color:#ff6b8a;">GAME OVER</span>'
+    }[state.status] || state.status;
+    var now = Date.now();
+    var boosted = now < state.boostUntil;
+    var shaking = now < state.shakeUntil;
+    var overlay = "";
+    if(state.status === "ready"){
+      overlay = '<div class="snake-overlay" style="background:rgba(10,14,18,0.84);">'
+        + '<div style="text-align:center;font-family:JetBrains Mono,monospace;">'
+        + '<div style="color:#7ff3ea;font-size:clamp(20px,4vw,28px);font-weight:800;margin-bottom:6px;">SNAKE // CHAOS MODE</div>'
+        + '<div style="color:#d7dde5;font-size:12px;line-height:1.7;margin-bottom:10px;">Makan apel. Hindari tembok &amp; badan sendiri.<br><span style="color:#ffb3c7;">Warning:</span> ada jumpscare + speed boost tiba-tiba.<br>Arena ikut ukuran layar. Hidup tidak adil.</div>'
+        + '<button type="button" data-game-action="start" style="min-width:150px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Start</button>'
+        + '</div></div>';
+    } else if(state.status === "gameover"){
+      overlay = '<div class="snake-overlay" style="background:rgba(10,14,18,0.86);">'
+        + '<div style="text-align:center;font-family:JetBrains Mono,monospace;">'
+        + '<div style="color:#ff6b8a;font-size:clamp(20px,4vw,28px);font-weight:800;margin-bottom:6px;">YOU DIED (LOL)</div>'
+        + '<div style="color:#d7dde5;font-size:13px;margin-bottom:6px;">Score <span style="color:#ffd866;font-weight:700;">' + state.score + '</span> · Best <span style="color:#7ee787;font-weight:700;">' + state.bestScore + '</span></div>'
+        + '<div style="color:#8b98a8;font-size:11px;margin-bottom:10px;">' + sprintEscapeHtml(state.taunt || "") + '</div>'
+        + '<button type="button" data-game-action="start" style="min-width:150px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 13px JetBrains Mono,monospace;cursor:pointer;">Main lagi</button>'
+        + '</div></div>';
+    } else if(state.status === "paused"){
+      overlay = '<div class="snake-overlay" style="background:rgba(10,14,18,0.72);"><div style="color:#6ea8ff;font:800 22px JetBrains Mono,monospace;">PAUSED</div></div>';
+    }
+
+    var dpadBtn = function(action, label){
+      return '<button type="button" data-game-action="' + action + '" class="snake-dpad-btn" aria-label="' + action + '">' + label + '</button>';
+    };
+
+    var css = '<style>'
+      + '.snake-layout{display:flex;flex:1;min-height:0;gap:12px;padding:clamp(8px,2vw,16px);overflow:hidden;}'
+      + '.snake-controls{order:2;flex:0 0 214px;display:flex;flex-direction:column;gap:10px;min-width:0;max-height:100%;overflow:auto;}'
+      + '.snake-arena{order:1;flex:1 1 auto;min-width:0;min-height:0;position:relative;display:flex;align-items:stretch;justify-content:center;}'
+      + '.snake-canvas{flex:1 1 auto;width:100%;height:100%;display:block;background:#0b0f14;border:1px solid #2a3340;border-radius:10px;box-sizing:border-box;min-width:0;min-height:0;}'
+      + '.snake-overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:10px;}'
+      + '.snake-scare{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);border-radius:10px;pointer-events:none;}'
+      + '.snake-panel{background:#121922;border:1px solid #2a3340;border-radius:8px;padding:10px 12px;}'
+      + '.snake-dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:186px;margin:0 auto;}'
+      + '.snake-dpad-btn{min-height:46px;padding:4px;border-radius:9px;border:1px solid #344253;background:#18212b;color:#7ff3ea;font:700 16px JetBrains Mono,monospace;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;}'
+      + '.snake-dpad-btn:active{background:#132326;border-color:#2f6f73;transform:scale(0.96);}'
+      + '.snake-actions{display:flex;gap:8px;flex-wrap:wrap;}'
+      + '@media (max-width:820px){'
+      + '.snake-layout{flex-direction:column;overflow:auto;}'
+      + '.snake-arena{order:-1;flex:1 1 auto;width:100%;min-height:56vh;}'
+      + '.snake-controls{order:1;flex:0 0 auto;width:100%;max-width:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start;overflow:visible;max-height:none;}'
+      + '.snake-panel{flex:1 1 180px;}'
+      + '.snake-actions{flex:1 1 100%;}'
+      + '}'
+      + '</style>';
+
+    return (
+      '<div style="height:100%;width:100%;min-width:0;display:flex;flex-direction:column;background:#0f141a;color:#d7dde5;font-family:JetBrains Mono,monospace;">'
+      + css
+      + '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #2a3340;background:#121922;gap:10px;flex-wrap:wrap;flex:0 0 auto;">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><span style="color:#7ff3ea;font-weight:700;white-space:nowrap;">SNAKE // CHAOS</span><span style="color:#55606f;font-size:12px;white-space:nowrap;">~/games/snake</span></div>'
+      + '<div style="font-size:12px;color:#8b98a8;">Status: ' + statusLabel + '</div></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;padding:10px 14px;background:#101720;border-bottom:1px solid #2a3340;flex:0 0 auto;">'
+      + '<div style="font-size:11px;color:#8b98a8;">SCORE <span style="color:#ffd866;font-weight:700;">' + state.score + '</span></div>'
+      + '<div style="font-size:11px;color:#8b98a8;">BEST <span style="color:#7ee787;font-weight:700;">' + state.bestScore + '</span></div>'
+      + '<div style="font-size:11px;color:#8b98a8;">ARENA <span style="color:#38f9d7;font-weight:700;">' + state.cols + '×' + state.rows + '</span></div>'
+      + '<div style="font-size:11px;color:#8b98a8;">SPEED <span data-snake-speed style="color:' + (boosted ? '#ff6b8a' : '#7ff3ea') + ';font-weight:700;">' + (boosted ? 'PANIC!!' : 'normal') + '</span></div>'
+      + '</div>'
+      + '<div style="padding:6px 14px;background:#0d131a;border-bottom:1px solid #1f2a36;color:' + (boosted ? '#ffb3c7' : '#8b98a8') + ';font-size:11px;min-height:25px;flex:0 0 auto;">' + sprintEscapeHtml(state.taunt || '') + (state.lastEvent ? ' <span style="color:#55606f;">· ' + sprintEscapeHtml(state.lastEvent) + '</span>' : '') + '</div>'
+      + '<div class="snake-layout" style="' + (shaking ? 'transform:translate(' + (Math.random()>0.5?3:-3) + 'px,' + (Math.random()>0.5?-2:2) + 'px) rotate(' + (Math.random()>0.5?0.35:-0.35) + 'deg);' : '') + '">'
+      + '<div class="snake-controls">'
+      + '<div class="snake-panel"><div style="color:#8b98a8;font-size:11px;margin-bottom:8px;">TOUCH CONTROLS</div>'
+      + '<div class="snake-dpad">'
+      + '<span></span>' + dpadBtn("up","▲") + '<span></span>'
+      + dpadBtn("left","◀") + dpadBtn("down","▼") + dpadBtn("right","▶")
+      + '</div>'
+      + '<div style="color:#6f7c8d;font-size:10px;text-align:center;margin-top:6px;">panah bisa diklik</div></div>'
+      + '<div class="snake-panel"><div style="color:#8b98a8;font-size:11px;margin-bottom:4px;">CONTROLS</div>'
+      + '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;"><div><span style="color:#38f9d7;">Arrow/WASD</span> move</div><div><span style="color:#38f9d7;">P</span> pause · <span style="color:#38f9d7;">Enter</span> start/restart</div><div><span style="color:#ffb3c7;">Warning:</span> random jumpscare + speed burst</div></div></div>'
+      + '<div class="snake-actions">'
+      + '<button type="button" data-game-action="start" style="flex:1;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #2f6f73;background:#132326;color:#7ff3ea;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Start</button>'
+      + '<button type="button" data-game-action="pause" style="flex:1;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid #344253;background:#18212b;color:#d7dde5;font:700 12px JetBrains Mono,monospace;cursor:pointer;">Pause</button>'
+      + '</div></div>'
+      + '<div class="snake-arena">' + renderSnakeBoard(state) + renderSnakeJumpscare(state) + overlay + '</div>'
+      + '</div></div>'
+    );
+  }
+
+  function doSnakeAction(tab, action, helpers){
+    var state = ensureSnakeState(tab);
+    tab._snakeHelpers = helpers || tab._snakeHelpers; window.__snakeHelpers = tab._snakeHelpers;
+    if(action === "start"){ startSnake(tab, helpers); return true; }
+    if(action === "pause"){ toggleSnakePause(tab, helpers); return true; }
+    if(action === "quit"){ stopSnakeTick(state); tab.snakeState = createSnakeState(); if(helpers && typeof helpers.render === "function") helpers.render(); return true; }
+    if(action === "up") return snakeSetDir(state,{r:-1,c:0});
+    if(action === "down") return snakeSetDir(state,{r:1,c:0});
+    if(action === "left") return snakeSetDir(state,{r:0,c:-1});
+    if(action === "right") return snakeSetDir(state,{r:0,c:1});
+    return false;
+  }
   // Public API used by index.html
   var api = {
     listGames: function () {
@@ -3693,6 +4232,12 @@
           name: "Hitori",
           desc: "Shade numbers by logic — Easy, Hard, Hell modes",
           command: "games play hitori",
+        },
+        {
+          id: "snake",
+          name: "Snake",
+          desc: "Classic snake, but chaotic with random jumpscare speed bursts",
+          command: "games play snake",
         },
       ];
     },
@@ -3741,6 +4286,13 @@
         ensureHitoriState(tab);
         return { ok: true };
       }
+      if (id === "snake" || id === "ular" || id === "snk") {
+        tab.kind = "game";
+        tab.gameId = "snake";
+        tab.title = "snake";
+        ensureSnakeState(tab);
+        return { ok: true };
+      }
       return { ok: false, error: "Unknown game: " + id };
     },
     render: function (tab) {
@@ -3751,6 +4303,7 @@
       if (tab.gameId === "minesweeper") return renderMinesweeper(tab);
       if (tab.gameId === "sudoku") return renderSudoku(tab);
       if (tab.gameId === "hitori") return renderHitori(tab);
+      if (tab.gameId === "snake") return renderSnake(tab);
       return "<div style='padding:16px;color:#ff6b8a;font-family:monospace;'>Unknown game.</div>";
     },
     handleInput: function (tab, value, helpers) {
@@ -3763,6 +4316,7 @@
       else if (tab.gameId === "minesweeper") updateMineHud(tab);
       else if (tab.gameId === "sudoku") updateSudokuHud(tab);
       else if (tab.gameId === "hitori") updateHitoriHud(tab);
+      else if (tab.gameId === "snake") { /* snake renders via tick */ }
     },
     handleAction: function (tab, action, helpers, payload) {
       if (!tab) return false;
@@ -3783,6 +4337,8 @@
         return doSudokuAction(tab, action, helpers, payload);
       if (tab.gameId === "hitori")
         return doHitoriAction(tab, action, helpers, payload);
+      if (tab.gameId === "snake")
+        return doSnakeAction(tab, action, helpers, payload);
       return false;
     },
     handleKey: function (tab, e, helpers) {
@@ -3946,6 +4502,26 @@
           return true;
         }
       }
+      if (tab.gameId === "snake") {
+        var inTermS =
+          e.target &&
+          e.target.closest &&
+          e.target.closest("[data-pane-input],[data-game-input]");
+        if (inTermS) return false;
+        var sk = String(e.key).toLowerCase();
+        var snakeAction = null;
+        if (e.key === "ArrowUp" || sk === "w") snakeAction = "up";
+        else if (e.key === "ArrowDown" || sk === "s") snakeAction = "down";
+        else if (e.key === "ArrowLeft" || sk === "a") snakeAction = "left";
+        else if (e.key === "ArrowRight" || sk === "d") snakeAction = "right";
+        else if (sk === "p") snakeAction = "pause";
+        else if (sk === "q") snakeAction = "quit";
+        else if (e.key === "Enter") snakeAction = "start";
+        if (!snakeAction) return false;
+        e.preventDefault();
+        api.handleAction(tab, snakeAction, helpers);
+        return true;
+      }
       return false;
     },
     disposeTab: function (tab) {
@@ -3955,6 +4531,7 @@
       if (tab.mineState) stopMineTick(tab.mineState);
       if (tab.sudokuState) stopSudokuTick(tab.sudokuState);
       if (tab.hitoriState) stopHitoriTick(tab.hitoriState);
+      if (tab.snakeState) stopSnakeTick(tab.snakeState);
     },
   };
 
