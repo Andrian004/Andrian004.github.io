@@ -1142,7 +1142,7 @@
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
-            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku, hitori)",
+            desc: "Play a game (tetris, code-sprint, minesweeper, sudoku, hitori, snake)",
           },
           { name: "exit", desc: "Close active pane or tab" },
         ];
@@ -1658,7 +1658,7 @@
               }
               if (sub === "play") {
                 if (!gameName) {
-                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, <span class="text-primary">games play sudoku</span>, or <span class="text-primary">games play hitori</span></div>`;
+                  out = `<div class="text-error">games play: missing game name. Usage: <span class="text-primary">games play tetris</span>, <span class="text-primary">games play code-sprint</span>, <span class="text-primary">games play minesweeper</span>, <span class="text-primary">games play sudoku</span>, <span class="text-primary">games play hitori</span>, or <span class="text-primary">games play snake</span></div>`;
                   break;
                 }
                 const opened = openGameTab(gameName);
@@ -1684,7 +1684,9 @@
                           ? "Click a cell, then use the pad or 1-9 keys. 3 misses ends the run."
                           : canonicalId === "hitori"
                             ? "Pick a mode, then shade duplicates. Click cycles, right-click shades."
-                            : "Use keyboard to play.";
+                            : canonicalId === "snake"
+                              ? "Arrow/WASD to move. Jangan kaget ya."
+                              : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
@@ -2258,7 +2260,9 @@
                   ? "1-9 to fill · H for hint"
                   : gameName === "hitori"
                     ? "click to mark · right-click shade · Enter check"
-                    : "keyboard controls active";
+                    : gameName === "snake"
+                      ? "arrow/WASD · klik panah · P pause"
+                      : "keyboard controls active";
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
