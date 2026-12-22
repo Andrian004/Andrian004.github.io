@@ -2858,7 +2858,8 @@
       message: m ? "Shade duplicates black. Keep uniques white." : "Choose a difficulty.",
       bestTimeMs: loadBestScore("hitori_" + (m || "easy")),
       lastResult: null,
-      conflictCells: {}
+      conflictCells: {},
+      checked: false
     };
   }
 
@@ -2929,7 +2930,8 @@
         : "HELL mode: no hints. No mercy. Shade every duplicate.",
       bestTimeMs: best,
       lastResult: null,
-      conflictCells: {}
+      conflictCells: {},
+      checked: false
     };
     hitoriStartTick(tab);
     if (helpers && typeof helpers.render === "function") helpers.render();
@@ -2950,7 +2952,7 @@
     var n = state.n;
     var grid = state.grid;
     var marks = state.marks;
-    var conflicts = {};
+    var conflicts = {}; // bad shaded cells only
     var errors = [];
     // rule 1: adjacent blacks
     for (var r = 0; r < n; r++) {
@@ -2967,7 +2969,7 @@
         }
       }
     }
-    // rule 2: duplicates among non-black in rows/cols
+    // rule 2: duplicates among non-black in rows/cols (unshaded cells are the problem)
     function checkLine(indices) {
       var seen = {};
       for (var k = 0; k < indices.length; k++) {
@@ -2979,7 +2981,6 @@
       }
       for (var v in seen) {
         if (seen[v].length > 1) {
-          for (var k = 0; k < seen[v].length; k++) conflicts[seen[v][k]] = true;
           errors.push("duplicate");
         }
       }
@@ -3076,6 +3077,7 @@
     state.elapsedMs = state.endedAt - (state.startedAt || state.endedAt);
     state.status = "won";
     state.conflictCells = {};
+    state.checked = true;
     var elapsedSec = Math.floor(state.elapsedMs / 1000);
     var cfg = hitoriModeConfig(state.mode);
     var base = state.n * state.n * 20;
@@ -3121,6 +3123,7 @@
       state.marks[index] = cur === 0 ? 1 : (cur === 1 ? 2 : 0);
     }
     state.conflictCells = {};
+    state.checked = false;
     state.message = "Keep going.";
     // auto-win check
     var result = hitoriAnalyze(state);
@@ -3136,13 +3139,16 @@
     var state = ensureHitoriState(tab);
     if (state.status !== "playing") return false;
     var result = hitoriAnalyze(state);
+    state.checked = true;
+    // only mark shaded cells that are actually wrong (adjacent-touch)
     state.conflictCells = result.conflicts;
     if (result.solved) {
+      // mark all shaded as correct (conflicts already empty)
       finishHitori(tab, helpers);
       return true;
     }
-    var errCount = Object.keys(result.conflicts).length;
-    if (errCount > 0 || !result.connectedOk) {
+    var badShaded = Object.keys(result.conflicts).length;
+    if (badShaded > 0 || !result.connectedOk || result.errors.indexOf("duplicate") >= 0) {
       state.mistakes++;
       var parts = [];
       var hasAdj = false, hasDup = false, hasDisc = false;
@@ -3151,16 +3157,15 @@
         if (result.errors[k] === "duplicate") hasDup = true;
         if (result.errors[k] === "disconnected") hasDisc = true;
       }
-      if (hasAdj) parts.push("adjacent blacks");
-      if (hasDup) parts.push("duplicates");
-      if (hasDisc) parts.push("white islands disconnected");
-      state.message = "Not solved: " + (parts.join(", ") || "rule violation") + ".";
+      if (hasAdj) parts.push("shaded cells touching");
+      if (hasDup) parts.push("duplicates remain");
+      if (hasDisc) parts.push("white area disconnected");
+      state.message = "Not solved: " + (parts.join(", ") || "rule violation") + ". Wrong shaded = red, correct shaded = green.";
       if (state.mistakes >= state.maxMistakes) {
         failHitori(tab, helpers);
         return true;
       }
     } else {
-      // no conflicts highlighted but not solved (maybe unmarked duplicates still exist) - analyze covers it
       state.message = "Something's off. Check duplicates and connectivity.";
       state.mistakes++;
       if (state.mistakes >= state.maxMistakes) {
@@ -3233,6 +3238,7 @@
     if (state.status !== "playing") return false;
     for (var i = 0; i < state.marks.length; i++) state.marks[i] = 0;
     state.conflictCells = {};
+    state.checked = false;
     state.message = "Board cleared.";
     if (helpers && typeof helpers.render === "function") helpers.render();
     return true;
@@ -3261,6 +3267,7 @@
       var cfgR = hitoriModeConfig(state.mode);
       for (var i = 0; i < state.marks.length; i++) state.marks[i] = 0;
       state.conflictCells = {};
+      state.checked = false;
       state.mistakes = 0;
       state.hintsLeft = cfgR.hints;
       state.status = "playing";
@@ -3347,6 +3354,7 @@
     var grid = state.grid;
     var marks = state.marks;
     var conflicts = state.conflictCells || {};
+    var checked = !!state.checked;
     var size = n <= 5 ? "clamp(42px,10vw,64px)" : (n <= 7 ? "clamp(34px,7vw,52px)" : "clamp(28px,5.5vw,44px)");
     var font = n <= 5 ? "clamp(18px,4vw,24px)" : (n <= 7 ? "clamp(15px,3vw,20px)" : "clamp(13px,2.5vw,18px)");
     var html = '<div data-hitori-board style="display:grid;grid-template-columns:repeat(' + n + ',' + size + ');gap:4px;padding:8px;background:#0b0f14;border:1px solid #2a3340;border-radius:10px;width:max-content;max-width:100%;user-select:none;-webkit-user-select:none;">';
@@ -3356,12 +3364,12 @@
         var v = grid[r][c];
         var mark = marks[i];
         var isSel = state.selected === i;
-        var isConflict = conflicts[i];
+        var isBadShade = !!conflicts[i] && mark === 1;
+        var isGoodShade = checked && mark === 1 && !conflicts[i];
         var bg = "#18212b";
         var color = "#d7dde5";
         var border = "1px solid #344253";
         var extra = "";
-        var textDecor = "none";
         var opacity = "1";
         if (mark === 1) {
           bg = "#141920";
@@ -3373,10 +3381,14 @@
           color = "#7ff3ea";
           border = "1px solid #2f6f73";
         }
-        if (isConflict) {
+        if (isBadShade) {
           border = "1px solid #ff6b8a";
-          extra += "box-shadow:inset 0 0 0 1px #ff6b8a;";
-          if (mark !== 1) color = "#ff9fb0";
+          extra += "box-shadow:inset 0 0 0 1px #ff6b8a,0 0 0 1px rgba(255,107,138,0.25);";
+          bg = "#2a141a";
+        } else if (isGoodShade) {
+          border = "1px solid #39d98a";
+          extra += "box-shadow:inset 0 0 0 1px #39d98a,0 0 0 1px rgba(57,217,138,0.2);";
+          bg = "#10241a";
         }
         if (isSel) {
           extra += "outline:2px solid #38f9d7;outline-offset:-1px;";
@@ -3385,7 +3397,9 @@
         if (mark === 2) {
           inner = '<span style="display:inline-flex;align-items:center;justify-content:center;width:78%;height:78%;border-radius:999px;border:2px solid #38d9c8;color:#7ff3ea;">' + v + '</span>';
         } else if (mark === 1) {
-          inner = '<span style="display:block;width:72%;height:72%;background:#0a0d11;border-radius:5px;border:1px solid #1f2732;"></span>';
+          var shadeBorder = isBadShade ? "#5a2330" : (isGoodShade ? "#1f5a3d" : "#1f2732");
+          var shadeBg = isBadShade ? "#1a0d12" : (isGoodShade ? "#0d1a14" : "#0a0d11");
+          inner = '<span style="display:block;width:72%;height:72%;background:' + shadeBg + ';border-radius:5px;border:1px solid ' + shadeBorder + ';"></span>';
         }
         html +=
           '<button type="button" data-hitori-cell="1" data-i="' + i + '" style="width:' + size + ';height:' + size + ';min-width:' + size + ';min-height:' + size + ';padding:0;margin:0;background:' + bg + ';color:' + color + ';border:' + border + ';' + extra + 'border-radius:8px;font:700 ' + font + ' JetBrains Mono,monospace;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:' + opacity + ';">' +
@@ -3479,8 +3493,9 @@
       '<div style="font-size:11px;line-height:1.7;color:#b8c4d3;">' +
       '<div><span style="color:#38f9d7;">Click</span> cycle: shade → circle → clear</div>' +
       '<div><span style="color:#38f9d7;">Right-click</span> quick shade/unshade</div>' +
-      '<div><span style="color:#ffd866;">Shaded numbers are hidden</span> — track logic, not memory.</div>' +
+      '<div><span style="color:#ffd866;">Shaded numbers are hidden</span>.</div>' +
       '<div><span style="color:#38f9d7;">Enter</span> check · <span style="color:#38f9d7;">N</span> new · <span style="color:#38f9d7;">H</span> hint</div>' +
+      '<div><span style="color:#39d98a;">Green</span>=correct shaded · <span style="color:#ff6b8a;">Red</span>=wrong shaded</div>' +
       '</div></div>' +
       '</div></div></div>'
     );
