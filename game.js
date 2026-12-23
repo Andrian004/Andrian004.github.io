@@ -4553,14 +4553,11 @@
       var tailMax = Math.min(14, 6 + Math.floor(lv / 3));
       var redRatio = lv < 3 ? 0 : Math.min(0.52, 0.12 + (lv - 3) * 0.036);
       var behaviors = [];
-      if (lv >= 3) behaviors.push("direction-shuffle", "sudden-turn");
-      if (lv >= 4) behaviors.push("reverse", "move-backward");
-      if (lv >= 5) behaviors.push("teleport", "vanish-resurrect");
-      if (lv >= 6) behaviors.push("resurrection");
-      if (lv >= 7) behaviors.push("multiplication");
-      if (lv >= 8) behaviors.push("fake-death");
-      if (lv >= 9) behaviors.push("mass-resurrection");
-      if (lv >= 11) behaviors.push("extreme");
+      if (lv >= 3) behaviors.push("sudden-turn", "move-backward", "vanish-resurrect", "direction-shuffle");
+      if (lv >= 4) behaviors.push("teleport", "resurrection");
+      if (lv >= 5) behaviors.push("multiplication", "fake-death");
+      if (lv >= 7) behaviors.push("mass-resurrection");
+      if (lv >= 9) behaviors.push("extreme");
       return {
         cellDensity: cellDensity,
         tailMax: tailMax,
@@ -4870,12 +4867,13 @@
       for (var i = 0; i < pool.length; i++) {
         var id = pool[i];
         var weight = 10;
-        if (id === "extreme") weight = 2 + Math.min(12, Math.max(0, state.level - 10) * 0.8);
-        if (id === "fake-death") weight = 7;
+        if (id === "extreme") weight = 2 + Math.min(10, Math.max(0, state.level - 9) * 0.8);
+        if (id === "fake-death") weight = 6;
         if (id === "mass-resurrection") weight = 6;
         if (id === "sudden-turn") weight = 18;
-        if (id === "move-backward") weight = 14;
-        if (id === "vanish-resurrect") weight = 12;
+        if (id === "move-backward") weight = 18;
+        if (id === "vanish-resurrect") weight = 18;
+        if (id === "direction-shuffle") weight = 6;
         for (var w = 0; w < weight; w++) weighted.push(id);
       }
       return weighted[Math.floor(Math.random() * weighted.length)];
@@ -4990,27 +4988,37 @@
     for (var i = 0; i < pool.length && added < maxAdd; i++) {
       if (state.snakes.length >= (state.snakeCap || 80)) break;
       var cand = pool[i];
-      if (!mazeCellsFree(state, cand.cells, null)) continue;
       var revives = (cand.revives || 0) + 1;
       var revivedRed = revives > 0 ? false : !!cand.red;
-      var snake = {
-        id: mazeNewSnakeId(state),
-        dir: cand.dir,
-        faceDir: revivedRed ? (cand.faceDir || cand.dir) : cand.dir,
-        red: revivedRed,
-        revives: revives,
-        cells: mazeCloneSnake(cand).cells
-      };
-      state.snakes.push(snake);
-      if (ChaosValidator.isValid(state)) {
-        added++;
-        state.removed = state.removed.filter(function (x) {
-          return x !== cand;
-        });
-        mazeAddSpawnFx(state, snake.cells);
-      } else {
+      var variants = [cand.cells.slice(0)];
+      for (var L = cand.cells.length - 1; L >= 1; L--) {
+        variants.push(cand.cells.slice(0, L));
+      }
+      var restored = false;
+      for (var vi = 0; vi < variants.length; vi++) {
+        var variant = variants[vi];
+        if (!mazeCellsFree(state, variant, null)) continue;
+        var snake = {
+          id: mazeNewSnakeId(state),
+          dir: cand.dir,
+          faceDir: revivedRed ? (cand.faceDir || cand.dir) : cand.dir,
+          red: revivedRed,
+          revives: revives,
+          cells: mazeCloneSnake(cand).cells.slice(0, variant.length)
+        };
+        state.snakes.push(snake);
+        if (ChaosValidator.isValid(state)) {
+          added++;
+          restored = true;
+          state.removed = state.removed.filter(function (x) {
+            return x !== cand;
+          });
+          mazeAddSpawnFx(state, snake.cells);
+          break;
+        }
         state.snakes.pop();
       }
+      if (restored) continue;
     }
     return added;
   }
@@ -5057,8 +5065,128 @@
     return false;
   }
 
+  function mazePreviewMotion(behavior) {
+    if (behavior === "sudden-turn") {
+      return {
+        type: "turn",
+        forward: 1 + Math.floor(Math.random() * 3),
+        turn: Math.random() < 0.5 ? "left" : "right"
+      };
+    }
+    if (behavior === "move-backward") return { type: "backward" };
+    if (behavior === "vanish-resurrect" || behavior === "fake-death") return { type: "vanish" };
+    if (behavior === "extreme") {
+      return { type: "turn", forward: 2, turn: Math.random() < 0.5 ? "left" : "right" };
+    }
+    return { type: "straight" };
+  }
+
+  function mazeMotionSteps(state, snake, motion) {
+    var faceDir = snake.faceDir || snake.dir;
+    var steps = [];
+    var limit = state.cols + state.rows + 6;
+    var k;
+    if (motion.type === "backward") {
+      var tail = snake.cells[snake.cells.length - 1];
+      var bd = MAZE_DIRS[MAZE_OPPOSITE[faceDir] || "up"] || MAZE_DIRS.up;
+      for (k = 1; k <= limit; k++) {
+        var br = tail.r + bd.dr * k;
+        var bc = tail.c + bd.dc * k;
+        if (br < 0 || br >= state.rows || bc < 0 || bc >= state.cols) break;
+        steps.push({ r: br, c: bc });
+      }
+      return steps;
+    }
+    var head = snake.cells[0];
+    var d = MAZE_DIRS[faceDir] || MAZE_DIRS.up;
+    var forward = motion.type === "turn" ? Math.max(1, Math.min(4, motion.forward || 2)) : 0;
+    var cur = { r: head.r, c: head.c };
+    for (k = 0; k < forward; k++) {
+      cur = { r: cur.r + d.dr, c: cur.c + d.dc };
+      if (cur.r < 0 || cur.r >= state.rows || cur.c < 0 || cur.c >= state.cols) break;
+      steps.push({ r: cur.r, c: cur.c });
+    }
+    if (motion.type === "turn" && steps.length >= forward) {
+      d = MAZE_DIRS[mazeTurnDir(faceDir, motion.turn === "left" ? "left" : "right")] || MAZE_DIRS.up;
+    }
+    for (k = 0; k < limit; k++) {
+      cur = { r: cur.r + d.dr, c: cur.c + d.dc };
+      if (cur.r < 0 || cur.r >= state.rows || cur.c < 0 || cur.c >= state.cols) break;
+      steps.push({ r: cur.r, c: cur.c });
+    }
+    return steps;
+  }
+
+  function mazeMotionCollision(state, snake, motion) {
+    if (!motion || motion.type === "vanish") return null;
+    var redOcc = {};
+    for (var i = 0; i < state.snakes.length; i++) {
+      var other = state.snakes[i];
+      if (!other.red || other === snake) continue;
+      for (var j = 0; j < other.cells.length; j++) {
+        redOcc[mazeKey(other.cells[j].r, other.cells[j].c)] = true;
+      }
+    }
+    var steps = mazeMotionSteps(state, snake, motion);
+    for (var k = 0; k < steps.length; k++) {
+      if (redOcc[mazeKey(steps[k].r, steps[k].c)]) {
+        return { hit: true, stop: k, cell: steps[k], motion: motion };
+      }
+    }
+    return null;
+  }
+
+  function mazeStoppedCells(state, snake, collision) {
+    var stop = collision.stop;
+    if (stop < 1) return null;
+    var faceDir = snake.faceDir || snake.dir;
+    var backward = collision.motion.type === "backward";
+    if (!backward && collision.motion.type === "turn" && stop >= (collision.motion.forward || 2)) return null;
+    var moveDir = backward ? (MAZE_OPPOSITE[faceDir] || "up") : faceDir;
+    var rev = backward ? snake.cells.slice().reverse() : snake.cells.slice();
+    var others = state.snakes.filter(function (x) {
+      return x !== snake;
+    });
+    var occ = LevelSolver.occupancy(others);
+    var out = [];
+    var seen = {};
+    for (var k = 0; k < rev.length; k++) {
+      var pt = mazeExitPoint(rev, moveDir, stop, k);
+      var cell = { r: Math.round(pt.y - 0.5), c: Math.round(pt.x - 0.5) };
+      var key = mazeKey(cell.r, cell.c);
+      if (cell.r < 0 || cell.r >= state.rows || cell.c < 0 || cell.c >= state.cols) return null;
+      if (occ[key] || seen[key]) return null;
+      seen[key] = true;
+      out.push(cell);
+    }
+    if (backward) out.reverse();
+    var oldCells = snake.cells;
+    snake.cells = out;
+    var valid = ChaosValidator.isValid(state);
+    snake.cells = oldCells;
+    return valid ? out : null;
+  }
+
+  function mazeFlushPendingRespawn(tab, state, helpers) {
+    if (state.respawnTimer) {
+      clearTimeout(state.respawnTimer);
+      state.respawnTimer = null;
+    }
+    var pending = state.pendingRespawn;
+    if (!pending) return;
+    state.pendingRespawn = null;
+    if (tab.mazeState !== state || state.status !== "playing") return;
+    var back = mazeTryResurrect(state, pending.pool, pending.want);
+    state.message = back
+      ? "Vanish & Resurrect: " + back + " path(s) returned from the void."
+      : "Vanish: the path disappeared. Nobody came back. Awkward.";
+    if (back && (!helpers || !helpers.muted)) MazeAudio.play("resurrect");
+    if (helpers && typeof helpers.render === "function") helpers.render();
+    mazeScheduleRefresh(tab, helpers);
+  }
+
   var RedArrowEngine = {
-    apply: function (state, behavior) {
+    apply: function (state, behavior, presetMotion) {
       var snapshotSnakes = mazeCloneSnakes(state.snakes);
       var snapshotRemoved = mazeCloneSnakes(state.removed);
       var result = { behavior: behavior, ok: true, message: "", sound: "red", big: false, motion: { type: "straight" } };
@@ -5066,7 +5194,7 @@
       var ok = true;
 
       if (behavior === "sudden-turn") {
-        result.motion = {
+        result.motion = presetMotion || {
           type: "turn",
           forward: 1 + Math.floor(Math.random() * 3),
           turn: Math.random() < 0.5 ? "left" : "right"
@@ -5085,12 +5213,10 @@
           1,
           Math.min(5, 1 + Math.floor(Math.random() * Math.min(5, Math.max(1, vPool.length))))
         );
-        var vBack = mazeTryResurrect(state, vPool, vWant);
-        result.message = vBack
-          ? "Vanish & Resurrect: " + vBack + " path(s) returned from the void."
-          : "Vanish: the path disappeared. Nobody came back. Awkward.";
-        result.sound = "resurrect";
-        result.big = vBack >= 3;
+        result.pending = { pool: vPool.slice(), want: vWant };
+        result.message = "Vanish: the path disappears... something is coming back.";
+        result.sound = "fake";
+        result.big = false;
       } else if (behavior === "direction-shuffle") {
         var keys = state.snakes.slice();
         if (!keys.length) ok = false;
@@ -5098,8 +5224,16 @@
           mazeShuffle(keys);
           var count = Math.min(keys.length, 1 + Math.floor(Math.random() * 3));
           for (var i = 0; i < count; i++) {
-            keys[i].dir = mazeRandomDir();
-            if (!keys[i].red) keys[i].faceDir = keys[i].dir;
+            var target = keys[i];
+            if (target.red) {
+              target.dir = mazeTurnDir(
+                target.faceDir || target.dir,
+                Math.random() < 0.5 ? "left" : "right"
+              );
+            } else {
+              target.dir = mazeRandomDir();
+              target.faceDir = target.dir;
+            }
           }
           if (!ChaosValidator.isValid(state)) ok = false;
           else {
@@ -5202,7 +5336,9 @@
           var s = exList[di];
           var oldDir = s.dir;
           var oldFace = s.faceDir;
-          s.dir = mazeRandomDir();
+          s.dir = s.red
+            ? mazeTurnDir(s.faceDir || s.dir, Math.random() < 0.5 ? "left" : "right")
+            : mazeRandomDir();
           if (!s.red) s.faceDir = s.dir;
           if (ChaosValidator.isValid(state)) changed++;
           else {
@@ -5223,7 +5359,7 @@
           result.message = "RED ALERT: total chaos. The grid is traumatized.";
           result.sound = "extreme";
           result.big = true;
-          result.motion = {
+          result.motion = presetMotion || {
             type: "turn",
             forward: 2,
             turn: Math.random() < 0.5 ? "left" : "right"
@@ -5380,7 +5516,9 @@
       lastScareAt: 0,
       lastBehavior: "",
       refreshTimer: null,
-      startTimer: null
+      startTimer: null,
+      respawnTimer: null,
+      pendingRespawn: null
     };
   }
 
@@ -5545,6 +5683,11 @@
       clearTimeout(state.startTimer);
       state.startTimer = null;
     }
+    if (state && state.respawnTimer) {
+      clearTimeout(state.respawnTimer);
+      state.respawnTimer = null;
+    }
+    if (state) state.pendingRespawn = null;
     tab.mazeState = createMazeState();
     if (helpers && typeof helpers.render === "function") helpers.render();
   }
@@ -5556,7 +5699,6 @@
     MazeAudio.play("over");
     state.message = MAZE_OVER_QUIPS[Math.floor(Math.random() * MAZE_OVER_QUIPS.length)];
     mazeCheckAchievements(tab, state, helpers);
-    state.shakeUntil = Date.now() + 650;
     if (helpers && typeof helpers.render === "function") helpers.render();
     mazeScheduleRefresh(tab, helpers);
   }
@@ -5580,15 +5722,18 @@
     var state = ensureMazeState(tab);
     if (helpers) tab._mazeHelpers = helpers;
     if (state.status !== "playing") return false;
+    mazeFlushPendingRespawn(tab, state, helpers);
+    if (state.status !== "playing") return false;
     var occ = ArrowEngine.occupancy(state);
     var snake = ArrowEngine.snakeAt(state, r, c, occ);
     if (!snake) return false;
     var now = Date.now();
+    var isRed = !!snake.red;
 
     if (!LevelSolver.isFree(snake, occ, state.cols, state.rows)) {
       state.mistakes++;
       state.lives--;
-      state.shakeUntil = now + 380;
+      if (!isRed) state.shakeUntil = now + 380;
       mazeAddFx(state, { type: "block", r: r, c: c, until: now + 380 });
       MazeAudio.play("blocked");
       state.message = MAZE_BLOCK_QUIPS[Math.floor(Math.random() * MAZE_BLOCK_QUIPS.length)];
@@ -5603,11 +5748,31 @@
 
     var faceDir = snake.faceDir || snake.dir;
     var motion = { type: "straight" };
-    var isRed = !!snake.red;
+    var behavior = null;
+    var res = null;
 
-    // A path must leave the live board exactly once. If it was already
-    // consumed (for example by a rapid/stale click), do not create another
-    // visual exit ghost for it.
+    if (isRed) {
+      behavior = ChaosManager.pickBehavior(state);
+      motion = mazePreviewMotion(behavior);
+      var collision = mazeMotionCollision(state, snake, motion);
+      if (collision && collision.hit) {
+        var stoppedCells = mazeStoppedCells(state, snake, collision);
+        if (stoppedCells) snake.cells = stoppedCells;
+        state.mistakes++;
+        state.lives--;
+        mazeAddFx(state, { type: "block", r: collision.cell.r, c: collision.cell.c, until: now + 420 });
+        MazeAudio.play("blocked");
+        state.message = "RED COLLISION! The path stopped on contact. -1 life.";
+        if (state.lives <= 0) mazeGameOver(tab, state, helpers);
+        else {
+          mazeCheckAchievements(tab, state, helpers);
+          if (helpers && typeof helpers.render === "function") helpers.render();
+        }
+        mazeScheduleRefresh(tab, helpers);
+        return true;
+      }
+    }
+
     var removedSnake = ArrowEngine.remove(state, snake);
     if (!removedSnake) return false;
     state.stats.removed++;
@@ -5617,18 +5782,25 @@
 
     if (isRed) {
       state.stats.redClicks++;
-      var behavior = ChaosManager.pickBehavior(state);
       state.lastBehavior = behavior;
-      var res = RedArrowEngine.apply(state, behavior);
+      res = RedArrowEngine.apply(state, behavior, motion);
       state.stats.behaviors[behavior] = true;
-      state.message = (MAZE_BEHAVIOR_LABELS[behavior] || behavior) + ": " + res.message;
+      var behaviorLabel = MAZE_BEHAVIOR_LABELS[behavior] || behavior;
+      state.message = res.message.indexOf(behaviorLabel + ": ") === 0
+        ? res.message
+        : behaviorLabel + ": " + res.message;
       if (res.motion) motion = res.motion;
       if (res.ok) {
-        state.shakeUntil = Math.max(state.shakeUntil, now + (res.big ? 620 : 300));
-        state.glitchUntil = Math.max(state.glitchUntil, now + (res.big ? 520 : 200));
+        if (res.big) state.glitchUntil = Math.max(state.glitchUntil, now + 520);
+        else state.glitchUntil = Math.max(state.glitchUntil, now + 180);
         if (res.sound) MazeAudio.play(res.sound);
-      } else {
-        state.shakeUntil = Math.max(state.shakeUntil, now + 220);
+      }
+      if (res.pending) {
+        state.pendingRespawn = { pool: res.pending.pool.slice(), want: res.pending.want };
+        state.respawnTimer = setTimeout(function () {
+          state.respawnTimer = null;
+          mazeFlushPendingRespawn(tab, state, helpers);
+        }, 320);
       }
 
       if (ChaosManager.shouldJumpscare(state)) {
@@ -5636,7 +5808,6 @@
         state.stats.jumpscares++;
         state.scareUntil = Date.now() + 520;
         state.scareImg = SNAKE_ASSETS[Math.floor(Math.random() * SNAKE_ASSETS.length)];
-        state.shakeUntil = Math.max(state.shakeUntil, Date.now() + 520);
         MazeAudio.play("scare");
       } else if (ChaosManager.shouldFakeError(state)) {
         state.stats.fakeErrors++;
@@ -5648,35 +5819,7 @@
       }
     }
 
-    // A turning red path is not allowed to visually pass through another red path.
-    // Resolve the first red collision against the post-chaos board state.
-    if (isRed && motion.type === "turn") {
-      var turnRoute = mazeTurnRoute(removedSnake.cells, faceDir, motion, state.cols, state.rows);
-      var turnOcc = ArrowEngine.occupancy(state);
-      for (var routeIndex = removedSnake.cells.length; routeIndex < turnRoute.length; routeIndex++) {
-        var routeCell = turnRoute[routeIndex];
-        if (routeCell.r < 0 || routeCell.r >= state.rows || routeCell.c < 0 || routeCell.c >= state.cols) continue;
-        var hitSnake = ArrowEngine.snakeAt(state, routeCell.r, routeCell.c, turnOcc);
-        if (hitSnake) {
-          motion.stopAt = routeIndex;
-          if (!ArrowEngine.remove(state, hitSnake)) break;
-          state.lives--;
-          state.mistakes++;
-          mazeAddFx(state, { type: "block", r: routeCell.r, c: routeCell.c, until: now + 420 });
-          state.message = "RED COLLISION! A red path was destroyed. -1 life.";
-          MazeAudio.play("blocked");
-          break;
-        }
-      }
-    }
-
-    // Keep the exit animation as a detached snapshot; it is never inserted
-    // back into state.snakes, which is the sole source for live board arrows.
-    state.exitGhosts = state.exitGhosts || [];
-    state.exitGhosts = state.exitGhosts.filter(function (ghost) {
-      return ghost.sourceId !== removedSnake.id;
-    });
-    state.exitGhosts.push({
+    state.exitGhosts = [{
       sourceId: removedSnake.id,
       cells: removedSnake.cells.map(function (cell) { return { r: cell.r, c: cell.c }; }),
       faceDir: faceDir,
@@ -5684,12 +5827,10 @@
       red: isRed,
       motion: motion,
       until: now + (motion.type === "vanish" ? 750 : 1050)
-    });
-    if (state.exitGhosts.length > 12) state.exitGhosts.shift();
+    }];
 
-    if (state.lives <= 0) {
-      mazeGameOver(tab, state, helpers);
-    } else if (ArrowEngine.count(state) === 0) mazeClearLevel(tab, state, helpers);
+    if (state.lives <= 0) mazeGameOver(tab, state, helpers);
+    else if (ArrowEngine.count(state) === 0) mazeClearLevel(tab, state, helpers);
     else {
       mazeCheckAchievements(tab, state, helpers);
       if (helpers && typeof helpers.render === "function") helpers.render();
@@ -5697,6 +5838,7 @@
     mazeScheduleRefresh(tab, helpers);
     return true;
   }
+
   // -------------------------------------------------------------------------
   // Rendering
   // -------------------------------------------------------------------------
@@ -5909,6 +6051,31 @@
     return { body: bodyFrames.join(";"), head: headFrames.join(";"), keyTimes: keyTimes.join(";") };
   }
 
+  function mazeBackwardExitAnimation(cells, faceDir, cols, rows) {
+    var rev = cells.slice().reverse();
+    var moveDir = MAZE_OPPOSITE[faceDir] || "up";
+    var d = MAZE_DIRS[moveDir] || MAZE_DIRS.up;
+    var distance = (Math.abs(d.dc) ? cols : rows) + cells.length + 2;
+    var frameCount = 18;
+    var bodyFrames = [];
+    var headFrames = [];
+    for (var i = 0; i <= frameCount; i++) {
+      var progress = i / frameCount;
+      var eased = progress * progress * (3 - 2 * progress);
+      var travel = distance * eased;
+      var points = [];
+      for (var k = 0; k < rev.length; k++) {
+        points.push(mazeExitPoint(rev, moveDir, travel, k));
+      }
+      bodyFrames.push(mazeCatmullPath(points));
+      var headPt = mazeExitPoint(rev, moveDir, travel, rev.length - 1);
+      headFrames.push(mazeHeadPath({ c: headPt.x - 0.5, r: headPt.y - 0.5 }, faceDir));
+    }
+    var keyTimes = [];
+    for (var t = 0; t <= frameCount; t++) keyTimes.push((t / frameCount).toFixed(3));
+    return { body: bodyFrames.join(";"), head: headFrames.join(";"), keyTimes: keyTimes.join(";") };
+  }
+
   function mazeDirFromDelta(dr, dc) {
     for (var i = 0; i < MAZE_DIR_KEYS.length; i++) {
       var d = MAZE_DIRS[MAZE_DIR_KEYS[i]];
@@ -6069,9 +6236,10 @@
           var exitAnim;
           if (ghostMotion.type === "turn") {
             exitAnim = mazeTurnExitAnimation(ghost.cells, faceDir, ghostMotion, cols, rows);
+          } else if (ghostMotion.type === "backward") {
+            exitAnim = mazeBackwardExitAnimation(ghost.cells, faceDir, cols, rows);
           } else {
-            var moveDir = ghostMotion.type === "backward" ? (MAZE_OPPOSITE[faceDir] || "up") : faceDir;
-            exitAnim = mazeExitAnimation(ghost.cells, moveDir, faceDir, cols, rows);
+            exitAnim = mazeExitAnimation(ghost.cells, faceDir, faceDir, cols, rows);
           }
           var exitDuration = "0.8s";
           var body0 = exitAnim.body.split(";")[0];
@@ -6766,6 +6934,10 @@
         if (tab.mazeState.startTimer) {
           clearTimeout(tab.mazeState.startTimer);
           tab.mazeState.startTimer = null;
+        }
+        if (tab.mazeState.respawnTimer) {
+          clearTimeout(tab.mazeState.respawnTimer);
+          tab.mazeState.respawnTimer = null;
         }
       }
       if (tab.gameId === "alex-adventure" && window.AlexAdventureGame && typeof window.AlexAdventureGame.dispose === "function") window.AlexAdventureGame.dispose(tab);
