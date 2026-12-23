@@ -4557,7 +4557,6 @@
       if (lv >= 4) behaviors.push("teleport", "resurrection");
       if (lv >= 5) behaviors.push("multiplication", "fake-death");
       if (lv >= 7) behaviors.push("mass-resurrection");
-      if (lv >= 9) behaviors.push("extreme");
       return {
         cellDensity: cellDensity,
         tailMax: tailMax,
@@ -5088,12 +5087,13 @@
     var k;
     if (motion.type === "backward") {
       var tail = snake.cells[snake.cells.length - 1];
-      var bd = MAZE_DIRS[MAZE_OPPOSITE[faceDir] || "up"] || MAZE_DIRS.up;
+      var bDir = MAZE_OPPOSITE[faceDir] || "up";
+      var bd = MAZE_DIRS[bDir] || MAZE_DIRS.up;
       for (k = 1; k <= limit; k++) {
         var br = tail.r + bd.dr * k;
         var bc = tail.c + bd.dc * k;
         if (br < 0 || br >= state.rows || bc < 0 || bc >= state.cols) break;
-        steps.push({ r: br, c: bc });
+        steps.push({ r: br, c: bc, dir: bDir });
       }
       return steps;
     }
@@ -5104,33 +5104,35 @@
     for (k = 0; k < forward; k++) {
       cur = { r: cur.r + d.dr, c: cur.c + d.dc };
       if (cur.r < 0 || cur.r >= state.rows || cur.c < 0 || cur.c >= state.cols) break;
-      steps.push({ r: cur.r, c: cur.c });
+      steps.push({ r: cur.r, c: cur.c, dir: faceDir });
     }
+    var tDir = null;
     if (motion.type === "turn" && steps.length >= forward) {
-      d = MAZE_DIRS[mazeTurnDir(faceDir, motion.turn === "left" ? "left" : "right")] || MAZE_DIRS.up;
+      tDir = mazeTurnDir(faceDir, motion.turn === "left" ? "left" : "right");
+      d = MAZE_DIRS[tDir] || MAZE_DIRS.up;
     }
     for (k = 0; k < limit; k++) {
       cur = { r: cur.r + d.dr, c: cur.c + d.dc };
       if (cur.r < 0 || cur.r >= state.rows || cur.c < 0 || cur.c >= state.cols) break;
-      steps.push({ r: cur.r, c: cur.c });
+      steps.push({ r: cur.r, c: cur.c, dir: tDir || faceDir });
     }
     return steps;
   }
 
   function mazeMotionCollision(state, snake, motion) {
     if (!motion || motion.type === "vanish") return null;
-    var redOcc = {};
+    var occ = {};
     for (var i = 0; i < state.snakes.length; i++) {
       var other = state.snakes[i];
-      if (!other.red || other === snake) continue;
+      if (other === snake) continue;
       for (var j = 0; j < other.cells.length; j++) {
-        redOcc[mazeKey(other.cells[j].r, other.cells[j].c)] = true;
+        occ[mazeKey(other.cells[j].r, other.cells[j].c)] = true;
       }
     }
     var steps = mazeMotionSteps(state, snake, motion);
     for (var k = 0; k < steps.length; k++) {
-      if (redOcc[mazeKey(steps[k].r, steps[k].c)]) {
-        return { hit: true, stop: k, cell: steps[k], motion: motion };
+      if (occ[mazeKey(steps[k].r, steps[k].c)]) {
+        return { hit: true, stop: k, cell: steps[k], moveDir: steps[k].dir, motion: motion };
       }
     }
     return null;
@@ -5504,6 +5506,7 @@
       snakeCap: 0,
       fx: [],
       exitGhosts: [],
+      bumpGhosts: [],
       toast: null,
       shakeUntil: 0,
       glitchUntil: 0,
@@ -5547,6 +5550,11 @@
         return g.until > now;
       });
     }
+    if (state.bumpGhosts && state.bumpGhosts.length) {
+      state.bumpGhosts = state.bumpGhosts.filter(function (g) {
+        return g.until > now;
+      });
+    }
     if (state.toast && state.toast.until <= now) state.toast = null;
   }
 
@@ -5565,6 +5573,9 @@
     }
     if (state.exitGhosts) {
       for (var g = 0; g < state.exitGhosts.length; g++) if (state.exitGhosts[g].until > maxUntil) maxUntil = state.exitGhosts[g].until;
+    }
+    if (state.bumpGhosts) {
+      for (var bg = 0; bg < state.bumpGhosts.length; bg++) if (state.bumpGhosts[bg].until > maxUntil) maxUntil = state.bumpGhosts[bg].until;
     }
     mazeStopRefresh(tab);
     var delay = maxUntil - now;
@@ -5643,6 +5654,7 @@
     state.snakeCap = Math.min(80, Math.max(16, Math.round(snakeCount * 1.8) + 4));
     state.fx = [];
     state.exitGhosts = [];
+    state.bumpGhosts = [];
     state.toast = null;
     state.shakeUntil = 0;
     state.glitchUntil = 0;
@@ -5733,8 +5745,22 @@
     if (!LevelSolver.isFree(snake, occ, state.cols, state.rows)) {
       state.mistakes++;
       state.lives--;
-      if (!isRed) state.shakeUntil = now + 380;
-      mazeAddFx(state, { type: "block", r: r, c: c, until: now + 380 });
+      var blockSteps = mazeMotionSteps(state, snake, { type: "straight" });
+      var hitCell = { r: r, c: c };
+      for (var bs = 0; bs < blockSteps.length; bs++) {
+        if (occ[mazeKey(blockSteps[bs].r, blockSteps[bs].c)]) {
+          hitCell = { r: blockSteps[bs].r, c: blockSteps[bs].c };
+          break;
+        }
+      }
+      state.bumpGhosts = [{
+        cells: snake.cells.map(function (cell) { return { r: cell.r, c: cell.c }; }),
+        moveDir: snake.dir,
+        faceDir: snake.faceDir || snake.dir,
+        red: isRed,
+        until: now + 700
+      }];
+      mazeAddFx(state, { type: "block", r: hitCell.r, c: hitCell.c, until: now + 420 });
       MazeAudio.play("blocked");
       state.message = MAZE_BLOCK_QUIPS[Math.floor(Math.random() * MAZE_BLOCK_QUIPS.length)];
       if (state.lives <= 0) mazeGameOver(tab, state, helpers);
@@ -5760,6 +5786,13 @@
         if (stoppedCells) snake.cells = stoppedCells;
         state.mistakes++;
         state.lives--;
+        state.bumpGhosts = [{
+          cells: snake.cells.map(function (cell) { return { r: cell.r, c: cell.c }; }),
+          moveDir: collision.moveDir || faceDir,
+          faceDir: faceDir,
+          red: true,
+          until: now + 700
+        }];
         mazeAddFx(state, { type: "block", r: collision.cell.r, c: collision.cell.c, until: now + 420 });
         MazeAudio.play("blocked");
         state.message = "RED COLLISION! The path stopped on contact. -1 life.";
@@ -5803,13 +5836,14 @@
         }, 320);
       }
 
-      if (ChaosManager.shouldJumpscare(state)) {
+      var respawnEvent = behavior === "vanish-resurrect" || behavior === "resurrection" || behavior === "mass-resurrection" || behavior === "fake-death";
+      if (!respawnEvent && ChaosManager.shouldJumpscare(state)) {
         state.lastScareAt = Date.now();
         state.stats.jumpscares++;
         state.scareUntil = Date.now() + 520;
         state.scareImg = SNAKE_ASSETS[Math.floor(Math.random() * SNAKE_ASSETS.length)];
         MazeAudio.play("scare");
-      } else if (ChaosManager.shouldFakeError(state)) {
+      } else if (!respawnEvent && ChaosManager.shouldFakeError(state)) {
         state.stats.fakeErrors++;
         state.fakeErrorUntil = Date.now() + 1500;
         state.fakeErrorText =
@@ -6183,6 +6217,30 @@
     return { body: bodyFrames.join(";"), head: headFrames.join(";"), keyTimes: keyTimes.join(";") };
   }
 
+  function mazeBumpAnimation(cells, moveDir, faceDir) {
+    var d = MAZE_DIRS[moveDir] || MAZE_DIRS.up;
+    var offsets = [0, 0.12, 0.28, 0.34, 0.27, 0.34, 0.28, 0.34, 0.24, 0.02, -0.14, -0.1, -0.02, 0];
+    var keyTimes = [0, 0.08, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48, 0.58, 0.72, 0.82, 0.88, 0.94, 1];
+    var bodyFrames = [];
+    var headFrames = [];
+    for (var f = 0; f < offsets.length; f++) {
+      var off = offsets[f];
+      var points = [];
+      for (var i = 0; i < cells.length; i++) {
+        points.push({ x: cells[i].c + 0.5 + d.dc * off, y: cells[i].r + 0.5 + d.dr * off });
+      }
+      bodyFrames.push(mazeCatmullPath(points));
+      headFrames.push(
+        mazeHeadPath({ c: cells[0].c + d.dc * off, r: cells[0].r + d.dr * off }, faceDir)
+      );
+    }
+    return {
+      body: bodyFrames.join(";"),
+      head: headFrames.join(";"),
+      keyTimes: keyTimes.map(function (t) { return t.toFixed(3); }).join(";")
+    };
+  }
+
   function renderMazeSvg(state) {
     var cols = state.cols;
     var rows = state.rows;
@@ -6264,6 +6322,27 @@
             '" fill="freeze"></animate></path>' +
             "</g>";
         }
+      }
+    }
+    if (state.bumpGhosts) {
+      for (var bi = 0; bi < state.bumpGhosts.length; bi++) {
+        var bump = state.bumpGhosts[bi];
+        if (bump.until <= now) continue;
+        var bumpAnim = mazeBumpAnimation(bump.cells, bump.moveDir, bump.faceDir);
+        html +=
+          '<g class="mz-exit-ghost' +
+          (bump.red ? " mz-red" : "") +
+          '" opacity="0.98">' +
+          '<path d="' + bumpAnim.body.split(";")[0] +
+          '" fill="none" stroke="currentColor" stroke-width="' + MAZE_SHAFT_WIDTH +
+          '" stroke-linecap="round" stroke-linejoin="round">' +
+          '<animate attributeName="d" values="' + bumpAnim.body +
+          '" keyTimes="' + bumpAnim.keyTimes + '" calcMode="linear" dur="0.62s" fill="freeze"></animate></path>' +
+          '<path d="' + bumpAnim.head.split(";")[0] +
+          '" fill="currentColor" stroke="currentColor" stroke-width="0.012" stroke-linejoin="round">' +
+          '<animate attributeName="d" values="' + bumpAnim.head +
+          '" keyTimes="' + bumpAnim.keyTimes + '" calcMode="linear" dur="0.62s" fill="freeze"></animate></path>' +
+          "</g>";
       }
     }
     html += "</svg>";
