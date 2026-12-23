@@ -5501,6 +5501,7 @@
       unlocked: mazeLoadAchievements(),
       message: "Dense arrow labyrinth. Click a path whose exit is clear. Bodies and tails block. Red path = chaos.",
       mistakes: 0,
+      streak: 0,
       target: 0,
       targetSnakes: 0,
       snakeCap: 0,
@@ -5649,6 +5650,7 @@
     state.lives = generated.diff.lives || 3;
     state.maxLives = state.lives;
     state.mistakes = 0;
+    state.streak = 0;
     state.target = generated.target;
     state.targetSnakes = snakeCount;
     state.snakeCap = Math.min(80, Math.max(16, Math.round(snakeCount * 1.8) + 4));
@@ -5744,6 +5746,7 @@
 
     if (!LevelSolver.isFree(snake, occ, state.cols, state.rows)) {
       state.mistakes++;
+      state.streak = 0;
       state.lives--;
       var blockSteps = mazeMotionSteps(state, snake, { type: "straight" });
       var hitCell = { r: r, c: c };
@@ -5785,6 +5788,7 @@
         var stoppedCells = mazeStoppedCells(state, snake, collision);
         if (stoppedCells) snake.cells = stoppedCells;
         state.mistakes++;
+        state.streak = 0;
         state.lives--;
         state.bumpGhosts = [{
           cells: snake.cells.map(function (cell) { return { r: cell.r, c: cell.c }; }),
@@ -5812,6 +5816,14 @@
     state.score += 10 + snake.cells.length * 4 + state.level * 2 + (isRed ? 25 : 0);
     state.message = isRed ? "Red path exits. The world holds its breath..." : "Path exits. Safe, for now.";
     MazeAudio.play(isRed ? "red" : "click");
+    state.streak++;
+    var streakBonus = false;
+    if (state.streak > 0 && state.streak % 5 === 0) {
+      state.lives++;
+      state.maxLives = Math.max(state.maxLives, state.lives);
+      streakBonus = true;
+      MazeAudio.play("achievement");
+    }
 
     if (isRed) {
       state.stats.redClicks++;
@@ -5851,6 +5863,10 @@
         state.glitchUntil = Math.max(state.glitchUntil, Date.now() + 700);
         MazeAudio.play("fake");
       }
+    }
+
+    if (streakBonus) {
+      state.message += " · STREAK BONUS: +1 life (" + state.lives + " total)!";
     }
 
     state.exitGhosts = [{
@@ -6483,9 +6499,13 @@
           : state.status === "gameover"
             ? "GAME OVER"
             : "STANDBY";
+    var shownLives = Math.min(Math.max(0, state.lives), 8);
     var livesHtml = "";
-    for (var li = 0; li < state.maxLives; li++) {
-      livesHtml += '<span style="color:' + (li < state.lives ? "#ff2d55" : "#2a3441") + ';">♥</span>';
+    for (var li = 0; li < shownLives; li++) {
+      livesHtml += '<span style="color:#ff2d55;">♥</span>';
+    }
+    if (state.lives > shownLives) {
+      livesHtml += '<span style="color:#ff2d55;">+' + (state.lives - shownLives) + "</span>";
     }
     var stageClass = "mz-board-stage" + (now < state.shakeUntil ? " mz-shake" : "");
     return (
@@ -6502,6 +6522,7 @@
       '<div class="mz-hud-item">SNAKES<b>' + snakeCount + "</b></div>" +
       '<div class="mz-hud-item red">RED<b>' + redLeft + "</b></div>" +
       '<div class="mz-hud-item">LIVES<b>' + livesHtml + "</b></div>" +
+      '<div class="mz-hud-item">STREAK<b>' + state.streak + "</b></div>" +
       '<div class="mz-hud-item green">SCORE<b>' + state.score + "</b></div>" +
       '<div class="mz-hud-item">BEST<b>' + (state.bestLevel || "-") + "</b></div>" +
       "</div>" +
