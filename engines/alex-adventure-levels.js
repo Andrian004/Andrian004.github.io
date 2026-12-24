@@ -44,6 +44,14 @@
     return plat(x, 470, w, 70, "solid");
   }
 
+  function sink(x, w) {
+    return plat(x, 470, w, 70, "sink", {
+      delay: 0.12,
+      sinkSpeed: 360,
+      restore: 4,
+    });
+  }
+
   var levels = [
     // ------------------------------------------------------------------
     // 1. THE BEGINNING
@@ -61,7 +69,9 @@
         danger: "#ff4d6d",
       },
       platforms: [
-        ground(0, 900),
+        ground(0, 680),
+        sink(680, 80),
+        ground(760, 140),
         ground(980, 620),
         ground(1700, 780),
         plat(640, 360, 150, 16, "crumble", { delay: 0.35, restore: 3 }),
@@ -120,6 +130,11 @@
         plat(2300, 372, 120, 16, "solid"),
       ],
       hazards: [
+        hazard(340, 448, 60, 22, "slide", {
+          triggerX: 280,
+          slideX: 60,
+          speed: 480,
+        }),
         hazard(1320, 448, 70, 22, "spike"),
         hazard(1600, 448, 50, 22, "spike"),
         hazard(2180, 448, 64, 22, "pop", { triggerX: 2080, delay: 0.06 }),
@@ -132,6 +147,11 @@
           moveY: 130,
           duration: 2.4,
           phase: 0,
+          chaseTriggerX: 2100,
+          chaseSpeed: 200,
+          chaseMaxX: 2320,
+          chaseMinY: 170,
+          chaseMaxY: 430,
         }),
         hazard(2450, 448, 80, 22, "spike"),
       ],
@@ -174,7 +194,9 @@
         danger: "#ff4d6d",
       },
       platforms: [
-        ground(0, 850),
+        ground(0, 700),
+        sink(700, 80),
+        ground(780, 70),
         ground(950, 450),
         ground(1450, 450),
         ground(2200, 880),
@@ -196,6 +218,11 @@
         hazard(520, 448, 70, 22, "pop", { triggerX: 470, delay: 0.06 }),
         hazard(1180, 448, 60, 22, "spike"),
         hazard(1600, 448, 70, 22, "pop", { triggerX: 1550, delay: 0.06 }),
+        hazard(1740, 448, 60, 22, "slide", {
+          triggerX: 1680,
+          slideX: 50,
+          speed: 460,
+        }),
         hazard(2380, 18, 70, 100, "drop", {
           triggerX: 2330,
           delay: 0.34,
@@ -248,7 +275,9 @@
         danger: "#ff4d6d",
       },
       platforms: [
-        ground(0, 880),
+        ground(0, 780),
+        sink(780, 80),
+        ground(860, 20),
         ground(1500, 600),
         ground(2200, 1280),
         plat(900, 0, 600, 50, "solid"),
@@ -266,7 +295,22 @@
       hazards: [
         hazard(1120, 50, 70, 22, "spike"),
         hazard(1320, 50, 70, 22, "spike"),
+        hazard(560, 448, 60, 22, "slide", {
+          triggerX: 480,
+          slideX: 60,
+          speed: 460,
+        }),
         hazard(1600, 448, 60, 22, "spike"),
+        hazard(1700, 300, 38, 38, "saw", {
+          moveY: 90,
+          duration: 2.2,
+          phase: 0.4,
+          chaseTriggerX: 1760,
+          chaseSpeed: 200,
+          chaseMaxX: 2050,
+          chaseMinY: 180,
+          chaseMaxY: 430,
+        }),
         hazard(1960, 448, 70, 22, "pop", { triggerX: 1860, delay: 0.06 }),
         hazard(2350, 448, 60, 22, "spike"),
         hazard(2700, 310, 40, 40, "saw", {
@@ -324,7 +368,9 @@
       platforms: [
         ground(0, 600),
         ground(680, 520),
-        ground(1300, 600),
+        ground(1300, 320),
+        sink(1620, 80),
+        ground(1700, 200),
         ground(2000, 1100),
         ground(3250, 1070),
         plat(1215, 430, 90, 16, "crumble", { delay: 0.28, restore: 4 }),
@@ -352,6 +398,21 @@
         hazard(1750, 448, 60, 22, "spike"),
         hazard(2100, 448, 70, 22, "spike"),
         hazard(2400, 448, 60, 22, "pop", { triggerX: 2300, delay: 0.06 }),
+        hazard(2200, 448, 60, 22, "slide", {
+          triggerX: 2140,
+          slideX: 50,
+          speed: 460,
+        }),
+        hazard(3440, 300, 36, 36, "saw", {
+          moveY: 90,
+          duration: 2.2,
+          phase: 0,
+          chaseTriggerX: 3500,
+          chaseSpeed: 200,
+          chaseMaxX: 3720,
+          chaseMinY: 180,
+          chaseMaxY: 430,
+        }),
         hazard(2650, 448, 60, 22, "spike"),
         hazard(2800, 448, 70, 22, "spike"),
         hazard(3600, 448, 70, 22, "pop", { triggerX: 3500, delay: 0.06 }),

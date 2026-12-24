@@ -299,6 +299,8 @@
     p._gone = false;
     p._standT = 0;
     p._restore = 0;
+    p._sinking = false;
+    p._sinkT = 0;
     p._x = p.x;
     p._y = p.y;
     p._px = p.x;
@@ -315,12 +317,17 @@
     h.y = h._baseY;
     h._armed = false;
     h._t = 0;
-    h._active = h.kind === "spike" || h.kind === "saw";
+    h._active = h.kind === "spike" || h.kind === "saw" || h.kind === "slide";
     h._y0 = h._baseY;
     h._x0 = h._baseX;
     h._landed = false;
     h._gone = false;
     h._breakT = 0;
+    h._slid = false;
+    h._targetX = h._baseX;
+    h._chasing = false;
+    h._chaseDone = false;
+    h._chaseT = 0;
   }
 
   function loadLevel(state, index, opts) {
@@ -402,6 +409,8 @@
       p._gone = false;
       p._standT = 0;
       p._restore = 0;
+      p._sinking = false;
+      p._sinkT = 0;
       p._x = p.x;
       p._y = p.y;
       p._px = p.x;
@@ -1095,6 +1104,8 @@
       p._gone = false;
       p._standT = 0;
       p._restore = 0;
+      p._sinking = false;
+      p._sinkT = 0;
       p._x = p.x;
       p._y = p.y;
       p._px = p.x;
@@ -1283,7 +1294,7 @@
     if (p._gone) return false;
     if (p.type === "fake" || p.type === "spikebase") return false;
     if (p.secretLock && !state.flags.twist) return false;
-    return p.type === "solid" || p.type === "crumble" || p.type === "moving" || p.type === "invisible";
+    return p.type === "solid" || p.type === "crumble" || p.type === "moving" || p.type === "invisible" || p.type === "sink";
   }
 
   function updatePlatforms(state, dt) {
@@ -1301,12 +1312,30 @@
           state.player.y += p._y - p._py;
         }
       }
+      if (p.type === "sink" && p._sinking && !p._gone) {
+        if (p._sinkT < (p.delay || 0.12)) {
+          p._sinkT += dt;
+        } else {
+          p._y += (p.sinkSpeed || 360) * dt;
+          if (p._y >= p.y + 90) {
+            p._y = p.y + 90;
+            p._gone = true;
+            p._restore = p.restore || 4;
+            state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.32);
+            burst(state, p._x + p.w / 2, p.y + 8, "#38f9d7", 12);
+            sfx(state, "land");
+          }
+        }
+      }
       if (p._gone) {
-        if (p.type === "crumble") {
+        if (p.type === "crumble" || p.type === "sink") {
           p._restore -= dt;
           if (p._restore <= 0) {
             p._gone = false;
             p._standT = 0;
+            p._sinking = false;
+            p._sinkT = 0;
+            p._y = p.y;
           }
         }
       }
@@ -1363,13 +1392,59 @@
             }
           }
         }
+      } else if (h.kind === "slide") {
+        if (!h._armed && p.x + p.w / 2 > h.triggerX) {
+          h._armed = true;
+          h._t = h.delay || 0.05;
+          state.traps++;
+        }
+        if (h._armed && !h._slid) {
+          h._t -= dt;
+          if (h._t <= 0) {
+            h._slid = true;
+            h._targetX = h._baseX + (h.slideX || 0);
+            state.shake = Math.max(state.shake, state.reducedMotion ? 0.06 : 0.18);
+            sfx(state, "trap");
+          }
+        }
+        if (h._slid && Math.abs(h.x - h._targetX) > 0.01) {
+          var sdir = h._targetX > h.x ? 1 : -1;
+          var sstep = (h.speed || 480) * dt;
+          h.x = sdir > 0 ? Math.min(h._targetX, h.x + sstep) : Math.max(h._targetX, h.x - sstep);
+        }
       } else if (h.kind === "saw") {
-        var phase = (state.time / (h.duration || 2.4)) * Math.PI * 2 + (h.phase || 0);
-        h.x = h._x0 + Math.sin(phase) * (h.moveX || 0);
-        h.y = h._y0 + Math.sin(phase) * (h.moveY || 0);
+        if (!h._chasing && !h._chaseDone && h.chaseTriggerX != null && p.x + p.w / 2 > h.chaseTriggerX) {
+          h._chasing = true;
+          h._chaseT = 0;
+          state.traps++;
+          sfx(state, "trap");
+        }
+        if (h._chasing) {
+          var speed = h.chaseSpeed || 200;
+          var maxX = h.chaseMaxX != null ? h.chaseMaxX : h._x0 + 400;
+          var dx = (p.x + p.w / 2) - (h.x + h.w / 2);
+          var dy = (p.y + p.h / 2) - (h.y + h.h / 2);
+          var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          var step = Math.min(speed * dt, dist);
+          var nextX = h.x + (dx / dist) * step;
+          var nextY = h.y + (dy / dist) * step;
+          var minY = h.chaseMinY != null ? h.chaseMinY : 20;
+          var boundY = h.chaseMaxY != null ? h.chaseMaxY : GROUND_Y - h.h - 2;
+          h.x = Math.max(h._x0 - (h.moveX || 0), Math.min(maxX, nextX));
+          h.y = Math.max(minY, Math.min(boundY, nextY));
+          h._chaseT += dt;
+          if (h.x >= maxX - 0.5 || (h.chaseDuration && h._chaseT >= h.chaseDuration)) {
+            h._chasing = false;
+            h._chaseDone = true;
+          }
+        } else if (!h._chaseDone) {
+          var phase = (state.time / (h.duration || 2.4)) * Math.PI * 2 + (h.phase || 0);
+          h.x = h._x0 + Math.sin(phase) * (h.moveX || 0);
+          h.y = h._y0 + Math.sin(phase) * (h.moveY || 0);
+        }
       }
 
-      var dangerous = !h._gone && (h.kind === "spike" || h.kind === "saw" || (h._armed && (h.kind !== "pop" || h._active)));
+      var dangerous = !h._gone && (h.kind === "spike" || h.kind === "slide" || h.kind === "saw" || (h._armed && (h.kind !== "pop" || h._active)));
       if (dangerous && overlap(p, h)) {
         die(state, h.kind === "drop" ? "GRAVITY SAID NO." : "SPIKES: 1 // YOU: 0");
         return;
@@ -1495,6 +1570,12 @@
           state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.3);
           sfx(state, "trap");
         }
+      }
+      if (gp && gp.type === "sink" && !gp._sinking && !gp._gone) {
+        gp._sinking = true;
+        gp._sinkT = 0;
+        state.traps++;
+        sfx(state, "trap");
       }
     }
 
@@ -1826,7 +1907,7 @@
 
   function drawHazards(ctx, h, state, pal) {
     var t = state.clock;
-    if (h.kind === "spike") {
+    if (h.kind === "spike" || h.kind === "slide") {
       var down = h.y < 110;
       ctx.fillStyle = "#ff4d6d";
       ctx.shadowColor = "#ff4d6d";
