@@ -23,9 +23,9 @@
   var MAZE_OPPOSITE = { up: "down", down: "up", left: "right", right: "left" };
   var MAZE_SHAFT_WIDTH = 0.12;
   var MAZE_CORNER_RADIUS = 0.24;
-  var MAZE_HEAD_LENGTH = 0.24;
-  var MAZE_HEAD_HALF_WIDTH = 0.125;
-  var MAZE_HEAD_BASE_OFFSET = 0.07;
+  var MAZE_HEAD_LENGTH = 0.28;
+  var MAZE_HEAD_HALF_WIDTH = 0.145;
+  var MAZE_HEAD_BASE_OFFSET = 0.08;
   var MAZE_BEHAVIOR_LABELS = {
     "direction-shuffle": "Direction Shuffle",
     "sudden-turn": "Sudden Turn",
@@ -289,14 +289,22 @@
     },
     solve: function (snakes, cols, rows) {
       var remaining = snakes.slice();
+      var occ = this.occupancy(remaining);
       var progress = true;
       while (progress) {
         progress = false;
-        var occ = this.occupancy(remaining);
         var keep = [];
         for (var i = 0; i < remaining.length; i++) {
-          if (this.isFree(remaining[i], occ, cols, rows)) progress = true;
-          else keep.push(remaining[i]);
+          var snake = remaining[i];
+          if (this.isFree(snake, occ, cols, rows)) {
+            progress = true;
+            // Drop freed cells immediately instead of rebuilding the map.
+            for (var j = 0; j < snake.cells.length; j++) {
+              delete occ[mazeKey(snake.cells[j].r, snake.cells[j].c)];
+            }
+          } else {
+            keep.push(snake);
+          }
         }
         remaining = keep;
       }
@@ -382,7 +390,6 @@
       var lv = Math.max(1, Math.floor(level || 1));
       var cellDensity = Math.min(0.9, 0.86 + lv * 0.0025);
       var tailMax = Math.min(14, 6 + Math.floor(lv / 3));
-      var redRatio = lv < 3 ? 0 : Math.min(0.52, 0.12 + (lv - 3) * 0.036);
       var behaviors = [];
       if (lv >= 3)
         behaviors.push(
@@ -397,11 +404,10 @@
       return {
         cellDensity: cellDensity,
         tailMax: tailMax,
-        redRatio: redRatio,
         behaviors: behaviors,
         chaos: Math.min(1, (lv - 1) / 18),
         lives: lv >= 25 ? 2 : 3,
-        maxSnakes: Math.min(120, 48 + lv * 4),
+        maxSnakes: Math.min(220, 80 + lv * 8),
       };
     },
   };
@@ -428,14 +434,14 @@
     var box = mazeMeasureBoard();
     // Begin with larger cells (a smaller, easier-to-read board) and gradually
     // increase the grid resolution as levels become harder.
-    var cell = Math.max(18, 48 - Math.min(22, (lv - 1) * 1.25));
-    var maxCells = Math.min(1400, 220 + lv * 58);
+    var cell = Math.max(14, 30 - Math.min(16, (lv - 1) * 0.8));
+    var maxCells = Math.min(2200, 650 + lv * 130);
     var cols = 12;
     var rows = 12;
     for (var guard = 0; guard < 80; guard++) {
-      cols = Math.min(72, Math.max(10, Math.round(box.w / cell)));
-      rows = Math.min(80, Math.max(10, Math.round(box.h / cell)));
-      if (cols * rows <= maxCells || cell >= 64) break;
+      cols = Math.min(96, Math.max(10, Math.round(box.w / cell)));
+      rows = Math.min(100, Math.max(10, Math.round(box.h / cell)));
+      if (cols * rows <= maxCells || cell >= 48) break;
       cell += 2;
     }
     return { cols: cols, rows: rows, cell: cell };
@@ -562,7 +568,7 @@
       var maxSnakes = Math.min(
         diff.maxSnakes,
         Math.floor(cells.length / 2),
-        140,
+        260,
       );
       var id = 0;
       var failStreak = 0;
@@ -695,13 +701,9 @@
         var order = [];
         for (var si = 0; si < snakes.length; si++) order.push(si);
         mazeShuffle(order);
-        var redCount = 0;
-        if (level >= 3) {
-          redCount = Math.round(snakes.length * diff.redRatio);
-          if (redCount <= 0) redCount = 1;
-          redCount = Math.min(redCount, snakes.length - 1);
-          for (var ri = 0; ri < redCount; ri++) snakes[order[ri]].red = true;
-        }
+        // Exactly level - 1 red arrows (level 1 = none, level 2 = 1, ...).
+        var redCount = Math.max(0, Math.min(level - 1, snakes.length - 1));
+        for (var ri = 0; ri < redCount; ri++) snakes[order[ri]].red = true;
         return {
           cols: cols,
           rows: rows,
@@ -834,7 +836,7 @@
   }
 
   function mazeTrySpawnSnake(state, near, maxTail) {
-    if (state.snakes.length >= (state.snakeCap || 80)) return null;
+    if (state.snakes.length >= (state.snakeCap || 160)) return null;
     var occ = LevelSolver.occupancy(state.snakes);
     var empties = ArrowEngine.emptyCells(state, occ);
     if (!empties.length) return null;
@@ -887,7 +889,7 @@
     var added = 0;
     mazeShuffle(pool);
     for (var i = 0; i < pool.length && added < maxAdd; i++) {
-      if (state.snakes.length >= (state.snakeCap || 80)) break;
+      if (state.snakes.length >= (state.snakeCap || 160)) break;
       var cand = pool[i];
       var revives = (cand.revives || 0) + 1;
       var revivedRed = revives > 0 ? false : !!cand.red;
@@ -1235,7 +1237,7 @@
         var sourceHead = source && source.cells.length ? source.cells[0] : null;
         var addLimit = Math.min(
           3,
-          Math.max(0, (state.snakeCap || 80) - state.snakes.length),
+          Math.max(0, (state.snakeCap || 160) - state.snakes.length),
         );
         var added = 0;
         while (added < addLimit) {
@@ -1283,7 +1285,10 @@
           Math.max(0, state.removed.length - 1),
         );
         if (!pool2.length) pool2 = state.removed.slice();
-        var capRoom = Math.max(0, (state.snakeCap || 80) - state.snakes.length);
+        var capRoom = Math.max(
+          0,
+          (state.snakeCap || 160) - state.snakes.length,
+        );
         var want = Math.min(
           pool2.length,
           Math.max(
@@ -1331,7 +1336,7 @@
         }
         var spawnTries = Math.min(
           2,
-          Math.max(0, (state.snakeCap || 80) - state.snakes.length),
+          Math.max(0, (state.snakeCap || 160) - state.snakes.length),
         );
         for (var sp = 0; sp < spawnTries; sp++) {
           if (mazeTrySpawnSnake(state, null, 2)) changed++;
@@ -1752,8 +1757,8 @@
     state.target = generated.target;
     state.targetSnakes = snakeCount;
     state.snakeCap = Math.min(
-      80,
-      Math.max(16, Math.round(snakeCount * 1.8) + 4),
+      260,
+      Math.max(24, Math.round(snakeCount * 1.8) + 6),
     );
     state.fx = [];
     state.exitGhosts = [];
@@ -1953,7 +1958,7 @@
     MazeAudio.play(isRed ? "red" : "click");
     state.streak++;
     var streakBonus = false;
-    if (state.streak > 0 && state.streak % 5 === 0) {
+    if (state.streak > 0 && state.streak % 5 === 0 && state.lives < 10) {
       state.lives++;
       state.maxLives = Math.max(state.maxLives, state.lives);
       streakBonus = true;
@@ -2690,7 +2695,7 @@
         '<div class="mz-title">ONE WAY MAZE</div>' +
         '<div class="mz-sub">A dense labyrinth of winding arrow paths. Click any path (head or body) to eject it.<br>' +
         'Its exit must be clear of other paths — <span style="color:#ff2d55;">bodies and tails also block</span>.</div>' +
-        '<div class="mz-mini">Tight turns, narrow routes, and dead ends. Red paths trigger chaos. Only 3 lives.</div>' +
+        '<div class="mz-mini">Tight turns, narrow routes, and dead ends. Red paths trigger chaos. Max 10 lives.</div>' +
         '<div style="margin-top:14px;"><button type="button" class="mz-big-btn" data-game-action="start">START CHAOS</button></div>' +
         '<div class="mz-mini">Best level: ' +
         (state.bestLevel || "-") +
@@ -2790,7 +2795,7 @@
           : state.status === "gameover"
             ? "GAME OVER"
             : "STANDBY";
-    var shownLives = Math.min(Math.max(0, state.lives), 8);
+    var shownLives = Math.min(Math.max(0, state.lives), 10);
     var livesHtml = "";
     for (var li = 0; li < shownLives; li++) {
       livesHtml += '<span style="color:#ff2d55;">♥</span>';
