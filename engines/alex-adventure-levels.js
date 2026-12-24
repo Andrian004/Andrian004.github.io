@@ -11,11 +11,17 @@
   "use strict";
 
   function plat(x, y, w, h, type, extra) {
-    return Object.assign({ x: x, y: y, w: w, h: h, type: type || "solid" }, extra || {});
+    return Object.assign(
+      { x: x, y: y, w: w, h: h, type: type || "solid" },
+      extra || {},
+    );
   }
 
   function hazard(x, y, w, h, kind, extra) {
-    return Object.assign({ x: x, y: y, w: w, h: h, kind: kind || "spike" }, extra || {});
+    return Object.assign(
+      { x: x, y: y, w: w, h: h, kind: kind || "spike" },
+      extra || {},
+    );
   }
 
   function coin(x, y, fake) {
@@ -48,7 +54,12 @@
       tagline: "A perfectly normal platformer.",
       width: 2480,
       spawn: { x: 70, y: 424 },
-      palette: { sky: "#070b16", accent: "#38f9d7", accent2: "#a855f7", danger: "#ff4d6d" },
+      palette: {
+        sky: "#070b16",
+        accent: "#38f9d7",
+        accent2: "#a855f7",
+        danger: "#ff4d6d",
+      },
       platforms: [
         ground(0, 900),
         ground(980, 620),
@@ -92,7 +103,12 @@
       tagline: "Everything is fine. Probably.",
       width: 2880,
       spawn: { x: 70, y: 424 },
-      palette: { sky: "#0a0714", accent: "#38f9d7", accent2: "#a855f7", danger: "#ff4d6d" },
+      palette: {
+        sky: "#0a0714",
+        accent: "#38f9d7",
+        accent2: "#a855f7",
+        danger: "#ff4d6d",
+      },
       platforms: [
         ground(0, 700),
         ground(920, 300),
@@ -107,8 +123,16 @@
         hazard(1320, 448, 70, 22, "spike"),
         hazard(1600, 448, 50, 22, "spike"),
         hazard(2180, 448, 64, 22, "pop", { triggerX: 2080, delay: 0.06 }),
-        hazard(1460, 18, 74, 110, "drop", { triggerX: 1400, delay: 0.34, fallSpeed: 760 }),
-        hazard(2050, 300, 38, 38, "saw", { moveY: 130, duration: 2.4, phase: 0 }),
+        hazard(1460, 18, 74, 110, "drop", {
+          triggerX: 1400,
+          delay: 0.34,
+          fallSpeed: 760,
+        }),
+        hazard(2050, 300, 38, 38, "saw", {
+          moveY: 130,
+          duration: 2.4,
+          phase: 0,
+        }),
         hazard(2450, 448, 80, 22, "spike"),
       ],
       coins: [
@@ -134,7 +158,6 @@
       zones: [],
       theme: "violet",
     },
-
     // ------------------------------------------------------------------
     // 3. NO ESCAPE
     // ------------------------------------------------------------------
@@ -144,25 +167,46 @@
       tagline: "You cannot see what you cannot dodge.",
       width: 3080,
       spawn: { x: 70, y: 424 },
-      palette: { sky: "#05080f", accent: "#38f9d7", accent2: "#a855f7", danger: "#ff4d6d" },
+      palette: {
+        sky: "#05080f",
+        accent: "#38f9d7",
+        accent2: "#a855f7",
+        danger: "#ff4d6d",
+      },
       platforms: [
         ground(0, 850),
         ground(950, 450),
         ground(1450, 450),
         ground(2200, 880),
         ground(2760, 320),
-        plat(1000, 370, 22, 100, "invisible"),
-        plat(1900, 400, 110, 16, "moving", { ax: 1900, ay: 400, bx: 2030, by: 400, duration: 3, phase: 0 }),
-        plat(2520, 430, 100, 16, "crumble", { delay: 0.3, restore: 4 }),
-        plat(2650, 372, 100, 16, "crumble", { delay: 0.3, restore: 4 }),
+        plat(950, 370, 22, 100, "invisible"),
+        plat(1900, 400, 110, 16, "moving", {
+          ax: 1900,
+          ay: 400,
+          bx: 2030,
+          by: 400,
+          duration: 3,
+          phase: 0,
+        }),
+        plat(2520, 430, 100, 16, "crumble", { delay: 0.2, restore: 3 }),
+        plat(2650, 372, 100, 16, "crumble", { delay: 0.2, restore: 3 }),
         plat(2400, 350, 110, 16, "solid"),
       ],
       hazards: [
+        hazard(520, 448, 70, 22, "pop", { triggerX: 470, delay: 0.06 }),
         hazard(1180, 448, 60, 22, "spike"),
-        hazard(1600, 448, 70, 22, "pop", { triggerX: 1500, delay: 0.06 }),
-        hazard(2380, 18, 70, 100, "drop", { triggerX: 2330, delay: 0.34, fallSpeed: 820 }),
+        hazard(1600, 448, 70, 22, "pop", { triggerX: 1550, delay: 0.06 }),
+        hazard(2380, 18, 70, 100, "drop", {
+          triggerX: 2330,
+          delay: 0.34,
+          fallSpeed: 820,
+        }),
         hazard(2680, 448, 50, 22, "spike"),
-        hazard(2100, 250, 34, 34, "saw", { moveX: 80, duration: 2.8, phase: 1.4 }),
+        hazard(2100, 250, 34, 34, "saw", {
+          moveX: 80,
+          duration: 2.8,
+          phase: 1.4,
+        }),
       ],
       coins: [
         coin(260, 424),
@@ -188,7 +232,6 @@
       zones: [{ x: 1450, w: 750, type: "dark" }],
       theme: "dark",
     },
-
     // ------------------------------------------------------------------
     // 4. PURE CHAOS
     // ------------------------------------------------------------------
@@ -198,14 +241,26 @@
       tagline: "Gravity is a social construct.",
       width: 3480,
       spawn: { x: 70, y: 424 },
-      palette: { sky: "#0c0616", accent: "#38f9d7", accent2: "#ff4d6d", danger: "#ff4d6d" },
+      palette: {
+        sky: "#0c0616",
+        accent: "#38f9d7",
+        accent2: "#ff4d6d",
+        danger: "#ff4d6d",
+      },
       platforms: [
         ground(0, 880),
         ground(1500, 600),
         ground(2200, 1280),
         plat(900, 0, 600, 50, "solid"),
         plat(1800, 350, 110, 16, "solid"),
-        plat(2500, 470, 30, 170, "moving", { ax: 2500, ay: 300, bx: 2500, by: 520, duration: 2.2, phase: 0 }),
+        plat(2500, 470, 30, 170, "moving", {
+          ax: 2500,
+          ay: 300,
+          bx: 2500,
+          by: 520,
+          duration: 2.2,
+          phase: 0,
+        }),
         plat(3000, 360, 120, 16, "solid"),
       ],
       hazards: [
@@ -214,7 +269,11 @@
         hazard(1600, 448, 60, 22, "spike"),
         hazard(1960, 448, 70, 22, "pop", { triggerX: 1860, delay: 0.06 }),
         hazard(2350, 448, 60, 22, "spike"),
-        hazard(2700, 310, 40, 40, "saw", { moveX: 120, duration: 2.2, phase: 0.6 }),
+        hazard(2700, 310, 40, 40, "saw", {
+          moveX: 120,
+          duration: 2.2,
+          phase: 0.6,
+        }),
         hazard(2920, 448, 70, 22, "pop", { triggerX: 2820, delay: 0.06 }),
         hazard(3120, 448, 70, 22, "spike"),
       ],
@@ -256,7 +315,12 @@
       width: 4320,
       spawn: { x: 70, y: 424 },
       secretSpawn: { x: 3300, y: 424 },
-      palette: { sky: "#08050f", accent: "#38f9d7", accent2: "#ff4d6d", danger: "#ff4d6d" },
+      palette: {
+        sky: "#08050f",
+        accent: "#38f9d7",
+        accent2: "#ff4d6d",
+        danger: "#ff4d6d",
+      },
       platforms: [
         ground(0, 600),
         ground(680, 520),
@@ -264,7 +328,14 @@
         ground(2000, 1100),
         ground(3250, 1070),
         plat(1215, 430, 90, 16, "crumble", { delay: 0.28, restore: 4 }),
-        plat(1900, 390, 110, 16, "moving", { ax: 1900, ay: 390, bx: 1980, by: 390, duration: 2.6, phase: 0 }),
+        plat(1900, 390, 110, 16, "moving", {
+          ax: 1900,
+          ay: 390,
+          bx: 1980,
+          by: 390,
+          duration: 2.6,
+          phase: 0,
+        }),
         plat(2250, 360, 100, 16, "solid"),
         plat(3120, 0, 30, 540, "invisible", { secretLock: true }),
         plat(3420, 340, 100, 16, "crumble", { delay: 0.3, restore: 4 }),
@@ -273,14 +344,22 @@
       hazards: [
         hazard(900, 448, 70, 22, "pop", { triggerX: 800, delay: 0.06 }),
         hazard(1100, 448, 60, 22, "spike"),
-        hazard(1500, 18, 70, 110, "drop", { triggerX: 1450, delay: 0.34, fallSpeed: 800 }),
+        hazard(1500, 18, 70, 110, "drop", {
+          triggerX: 1450,
+          delay: 0.34,
+          fallSpeed: 800,
+        }),
         hazard(1750, 448, 60, 22, "spike"),
         hazard(2100, 448, 70, 22, "spike"),
         hazard(2400, 448, 60, 22, "pop", { triggerX: 2300, delay: 0.06 }),
         hazard(2650, 448, 60, 22, "spike"),
         hazard(2800, 448, 70, 22, "spike"),
         hazard(3600, 448, 70, 22, "pop", { triggerX: 3500, delay: 0.06 }),
-        hazard(3800, 18, 70, 110, "drop", { triggerX: 3750, delay: 0.34, fallSpeed: 860 }),
+        hazard(3800, 18, 70, 110, "drop", {
+          triggerX: 3750,
+          delay: 0.34,
+          fallSpeed: 860,
+        }),
         hazard(3980, 448, 60, 22, "spike"),
       ],
       coins: [
@@ -297,7 +376,12 @@
         coin(3700, 424),
         coin(3960, 340),
       ],
-      checkpoints: [cp(1030, 470), cp(2050, 470), cp(2500, 470, true), cp(3350, 470)],
+      checkpoints: [
+        cp(1030, 470),
+        cp(2050, 470),
+        cp(2500, 470, true),
+        cp(3350, 470),
+      ],
       exits: [
         exit(3000, 416, true, "EXIT"),
         exit(4180, 416, false, "REAL EXIT"),
