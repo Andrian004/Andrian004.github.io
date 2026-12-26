@@ -165,6 +165,22 @@
     return v < lo ? lo : v > hi ? hi : v;
   }
 
+  function viewW(state) {
+    return state.viewW || VIEW_W;
+  }
+
+  function viewH(state) {
+    return state.viewH || VIEW_H;
+  }
+
+  function maxCameraX(state, level) {
+    return Math.max(0, level.width - viewW(state));
+  }
+
+  function cameraTarget(state, x) {
+    return clamp(x - viewW(state) * 0.4, 0, maxCameraX(state, state.level));
+  }
+
   function overlap(a, b) {
     return (
       a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -327,8 +343,15 @@
       flashColor: "#ff4d6d",
       mounted: false,
       root: null,
+      stage: null,
       canvas: null,
       ctx: null,
+      viewW: VIEW_W,
+      viewH: VIEW_H,
+      scale: 1,
+      dpr: 1,
+      resizeObserver: null,
+      onWindowResize: null,
       raf: 0,
       last: 0,
       destroyed: false,
@@ -415,11 +438,7 @@
     state.jumpBuffer = 0;
     state.coyote = 0;
     state.particles = [];
-    state.cameraX = clamp(
-      spawn.x - VIEW_W * 0.4,
-      0,
-      Math.max(0, level.width - VIEW_W),
-    );
+    state.cameraX = cameraTarget(state, spawn.x);
     state.status = "playing";
     state.deadT = 0;
     state.clearT = 0;
@@ -491,11 +510,7 @@
     state.deadT = 0;
     state.shake = 0;
     state.flash = 0;
-    state.cameraX = clamp(
-      state.checkpoint.x - VIEW_W * 0.4,
-      0,
-      Math.max(0, level.width - VIEW_W),
-    );
+    state.cameraX = cameraTarget(state, state.checkpoint.x);
     state.toast = {
       text: "RESPAWN // " + state.deathLine,
       until: state.clock + 2.2,
@@ -586,11 +601,7 @@
       p._restore = 0;
     });
     level.hazards.forEach(resetHazard);
-    state.cameraX = clamp(
-      spawn.x - VIEW_W * 0.4,
-      0,
-      Math.max(0, level.width - VIEW_W),
-    );
+    state.cameraX = cameraTarget(state, spawn.x);
     state.toast = {
       text: "SECRET SECTOR // THE EXIT IS A LIE.",
       until: state.clock + 4,
@@ -726,11 +737,10 @@
       escapeHtml(state.tab.id) +
       '" tabindex="0">' +
       "<style>" +
-      ".alex-root{position:relative;width:100%;height:100%;min-height:360px;background:#03050b;color:#dff8ff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;outline:none;user-select:none;-webkit-user-select:none;}" +
-      ".alex-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4px;}" +
-      ".alex-stage{position:relative;width:100%;max-width:1120px;aspect-ratio:16/9;max-height:100%;background:#04060d;border-bottom:1px solid rgba(56,249,215,.28);border-top:1px solid rgba(56,249,215,.28);box-shadow:0 0 40px rgba(56,249,215,.08),inset 0 0 80px rgba(0,0,0,.8);overflow:hidden;}" +
-      "@media (max-height:600px){.alex-stage{width:auto;height:100%;}}" +
-      ".alex-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain;touch-action:none;}" +
+      ".alex-root{position:relative;width:100%;height:100%;min-height:0;background:#03050b;color:#dff8ff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;outline:none;user-select:none;-webkit-user-select:none;}" +
+      ".alex-frame{position:absolute;inset:0;padding:0;}" +
+      ".alex-stage{position:absolute;inset:0;width:100%;height:100%;background:#04060d;box-shadow:inset 0 0 80px rgba(0,0,0,.8);overflow:hidden;}" +
+      ".alex-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;}" +
       ".alex-hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:linear-gradient(180deg,rgba(3,5,11,.92),rgba(3,5,11,0));font-size:10px;letter-spacing:.08em;z-index:8;pointer-events:none;}" +
       ".alex-hud .alex-hud-item{display:flex;flex-direction:column;line-height:1.15;min-width:52px;}" +
       ".alex-hud .alex-hud-item span{color:#5d7c8c;font-size:8px;}" +
@@ -774,7 +784,7 @@
       ".alex-touch button:active{background:rgba(56,249,215,.3);}" +
       "@media (max-width:420px){.alex-touch button{width:42px;height:42px;}}" +
       "@media (pointer:coarse),(max-width:820px){.alex-touch{display:flex;}}" +
-      '@media (pointer:coarse),(max-width:820px){.alex-root[data-alex-menu="1"] .alex-stage{width:100%;height:100%;max-height:100%;aspect-ratio:auto;}.alex-root[data-alex-menu="1"] .alex-screen{padding:8px;align-items:flex-start;}.alex-root[data-alex-menu="1"] .alex-card{padding:12px;}}' +
+      '@media (pointer:coarse),(max-width:820px){.alex-root[data-alex-menu="1"] .alex-screen{padding:8px;align-items:flex-start;}.alex-root[data-alex-menu="1"] .alex-card{padding:12px;}}' +
       ".alex-scan{position:absolute;inset:0;z-index:7;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(255,255,255,.032) 0 1px,transparent 1px 3px);mix-blend-mode:overlay;}" +
       ".alex-vignette{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}" +
       ".alex-kbd{border:1px solid rgba(88,120,138,.5);padding:0 4px;color:#bffbf3;font-size:10px;}" +
@@ -1160,6 +1170,69 @@
     });
   }
 
+  function unbindResize(state) {
+    if (state.resizeObserver) {
+      try {
+        state.resizeObserver.disconnect();
+      } catch (e) {}
+      state.resizeObserver = null;
+    }
+    if (state.onWindowResize) {
+      window.removeEventListener("resize", state.onWindowResize);
+      state.onWindowResize = null;
+    }
+  }
+
+  function resizeViewport(state) {
+    var stage = state.stage || q(state, ".alex-stage");
+    var canvas = state.canvas;
+    if (!stage || !canvas) return;
+    var w = stage.clientWidth;
+    var h = stage.clientHeight;
+    if (w < 1 || h < 1) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Keep one uniform scale so the level geometry is never stretched.
+    // Extra room in the terminal pane expands the visible world instead of
+    // letterboxing the frame or cropping the playfield. On very tall panes,
+    // cap the vertical extension and let the horizontal camera scan instead.
+    var scale = Math.min(w / VIEW_W, h / VIEW_H);
+    var maxViewH = VIEW_H * 1.45;
+    if (h / scale > maxViewH) scale = h / maxViewH;
+    if (scale <= 0 || !isFinite(scale)) return;
+    var pxW = Math.round(w * dpr);
+    var pxH = Math.round(h * dpr);
+    if (canvas.width !== pxW) canvas.width = pxW;
+    if (canvas.height !== pxH) canvas.height = pxH;
+    state.scale = scale;
+    state.dpr = dpr;
+    state.viewW = w / scale;
+    state.viewH = h / scale;
+    if (state.level) {
+      state.cameraX = clamp(state.cameraX, 0, maxCameraX(state, state.level));
+    }
+    draw(state);
+  }
+
+  function bindResize(state) {
+    unbindResize(state);
+    var onChange = function () {
+      resizeViewport(state);
+    };
+    if (typeof ResizeObserver === "function" && state.stage) {
+      try {
+        state.resizeObserver = new ResizeObserver(onChange);
+        state.resizeObserver.observe(state.stage);
+      } catch (e) {
+        state.resizeObserver = null;
+      }
+    }
+    if (!state.resizeObserver) {
+      state.onWindowResize = onChange;
+      window.addEventListener("resize", onChange);
+    }
+    resizeViewport(state);
+  }
+
   function mount(tab) {
     var state = ensure(tab);
     if (!state) return;
@@ -1168,15 +1241,13 @@
       state.mounted = false;
       return;
     }
-    if (!root) {
-      state.mounted = false;
-      return;
-    }
+    unbindResize(state);
     if (state.raf) {
       cancelAnimationFrame(state.raf);
       state.raf = 0;
     }
     state.root = root;
+    state.stage = root.querySelector(".alex-stage");
     state.canvas = root.querySelector("[data-alex-canvas]");
     state.ctx = state.canvas ? state.canvas.getContext("2d") : null;
     state.mounted = true;
@@ -1186,6 +1257,7 @@
     state.keys.jump = false;
     state.last = performance.now();
     bindPointer(state);
+    bindResize(state);
     sync(state);
     try {
       root.focus();
@@ -1313,11 +1385,7 @@
     state.twistT = 0;
     state.shake = 0;
     state.flash = 0;
-    state.cameraX = clamp(
-      state.checkpoint.x - VIEW_W * 0.4,
-      0,
-      Math.max(0, level.width - VIEW_W),
-    );
+    state.cameraX = cameraTarget(state, state.checkpoint.x);
     state.toast = {
       text: "SECTOR RESTARTED // " + level.name,
       until: state.clock + 2.2,
@@ -1503,9 +1571,11 @@
       cancelAnimationFrame(state.raf);
       state.raf = 0;
     }
+    unbindResize(state);
     state.mounted = false;
     state.destroyed = true;
     state.root = null;
+    state.stage = null;
     state.canvas = null;
     state.ctx = null;
     if (window.__alexStates) {
@@ -1860,7 +1930,7 @@
 
     p.x = clamp(p.x, 0, level.width - p.w);
     p.runPhase += Math.abs(p.vx) * dt * 0.08;
-    if (p.y > VIEW_H + 80 || p.y + p.h < -90) {
+    if (p.y > viewH(state) + 80 || p.y + p.h < -90) {
       die(state, "THE VOID CALLED. YOU ANSWERED.");
       return;
     }
@@ -2005,11 +2075,7 @@
 
   function updateCamera(state, dt) {
     var level = state.level;
-    var target = clamp(
-      state.player.x - VIEW_W * 0.4,
-      0,
-      Math.max(0, level.width - VIEW_W),
-    );
+    var target = cameraTarget(state, state.player.x);
     state.cameraX += (target - state.cameraX) * Math.min(1, dt * 7);
   }
 
@@ -2079,30 +2145,34 @@
   function drawBackground(ctx, state) {
     var level = state.level;
     var pal = level.palette;
+    var vw = viewW(state);
+    var vh = viewH(state);
     var gradient = ctx.createLinearGradient(0, 0, 0, VIEW_H);
     gradient.addColorStop(0, pal.sky);
     gradient.addColorStop(0.62, "#050912");
     gradient.addColorStop(1, "#02040a");
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, vw, vh);
 
-    var glow = ctx.createRadialGradient(760, 110, 8, 760, 110, 190);
+    var moonX = Math.max(620, vw - 200);
+    var glow = ctx.createRadialGradient(moonX, 110, 8, moonX, 110, 190);
     glow.addColorStop(0, pal.accent2 + "44");
     glow.addColorStop(0.4, pal.accent2 + "18");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, vw, vh);
     ctx.fillStyle = pal.accent2 + "77";
     ctx.beginPath();
-    ctx.arc(760, 110, 38, 0, Math.PI * 2);
+    ctx.arc(moonX, 110, 38, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#050912";
     ctx.beginPath();
-    ctx.arc(774, 98, 34, 0, Math.PI * 2);
+    ctx.arc(moonX + 14, 98, 34, 0, Math.PI * 2);
     ctx.fill();
 
-    for (var i = 0; i < 46; i++) {
-      var starX = hash(i, state.bgSeed) * VIEW_W;
+    var starCount = Math.max(46, Math.round((46 * vw) / VIEW_W));
+    for (var i = 0; i < starCount; i++) {
+      var starX = hash(i, state.bgSeed) * vw;
       var starY = hash(i + 40, state.bgSeed) * 250;
       var tw = 0.35 + 0.65 * Math.abs(Math.sin(state.clock * 1.4 + i));
       ctx.fillStyle = "rgba(190,240,255," + (0.11 + 0.25 * tw) + ")";
@@ -2110,7 +2180,8 @@
     }
 
     var offset = (state.cameraX * 0.25) % 240;
-    for (var b = -1; b < 7; b++) {
+    var buildingCols = Math.ceil(vw / 240) + 3;
+    for (var b = -1; b < buildingCols; b++) {
       var baseX = b * 240 - offset;
       for (var t = 0; t < 5; t++) {
         var r1 = hash(b * 5 + t, state.bgSeed);
@@ -2138,16 +2209,16 @@
     ctx.strokeStyle = "rgba(56,249,215,0.05)";
     ctx.lineWidth = 1;
     var gridOffset = (state.cameraX * 0.6) % 64;
-    for (var gx = -gridOffset; gx < VIEW_W + 64; gx += 64) {
+    for (var gx = -gridOffset; gx < vw + 64; gx += 64) {
       ctx.beginPath();
       ctx.moveTo(gx, 470);
-      ctx.lineTo(gx - 80, VIEW_H);
+      ctx.lineTo(gx - 80, vh);
       ctx.stroke();
     }
-    for (var gy = 474; gy < VIEW_H; gy += 14) {
+    for (var gy = 474; gy < vh; gy += 14) {
       ctx.beginPath();
       ctx.moveTo(0, gy);
-      ctx.lineTo(VIEW_W, gy);
+      ctx.lineTo(vw, gy);
       ctx.stroke();
     }
   }
@@ -2491,7 +2562,7 @@
     grad.addColorStop(0.72, "rgba(2,3,8,0.88)");
     grad.addColorStop(1, "rgba(1,2,6,0.97)");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, viewW(state), viewH(state));
   }
 
   function draw(state) {
@@ -2499,12 +2570,15 @@
     var ctx = state.ctx;
     var level = state.level;
     var pal = level.palette;
+    var vw = viewW(state);
+    var vh = viewH(state);
+    var s = (state.scale || 1) * (state.dpr || 1);
     var shake = state.shake;
     var sx = shake ? (Math.random() * 2 - 1) * 8 * shake : 0;
     var sy = shake ? (Math.random() * 2 - 1) * 6 * shake : 0;
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    ctx.clearRect(0, 0, vw, vh);
     drawBackground(ctx, state);
 
     ctx.save();
@@ -2526,24 +2600,24 @@
     if (state.flash > 0) {
       ctx.globalAlpha = Math.min(0.55, state.flash);
       ctx.fillStyle = state.flashColor;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, vw, vh);
       ctx.globalAlpha = 1;
     }
 
     var progress = clamp((state.player.x + state.player.w) / level.width, 0, 1);
     ctx.fillStyle = "rgba(56,249,215,0.14)";
-    ctx.fillRect(0, VIEW_H - 3, VIEW_W, 3);
+    ctx.fillRect(0, vh - 3, vw, 3);
     ctx.fillStyle = pal.accent;
-    ctx.fillRect(0, VIEW_H - 3, VIEW_W * progress, 3);
+    ctx.fillRect(0, vh - 3, vw * progress, 3);
 
     if (!state.reducedMotion) {
-      var band = ((state.clock * 90) % (VIEW_H + 120)) - 120;
+      var band = ((state.clock * 90) % (vh + 120)) - 120;
       var bandGrad = ctx.createLinearGradient(0, band, 0, band + 90);
       bandGrad.addColorStop(0, "rgba(255,255,255,0)");
       bandGrad.addColorStop(0.5, "rgba(120,255,240,0.025)");
       bandGrad.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = bandGrad;
-      ctx.fillRect(0, band, VIEW_W, 90);
+      ctx.fillRect(0, band, vw, 90);
     }
   }
 
