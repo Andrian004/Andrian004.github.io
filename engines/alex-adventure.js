@@ -28,17 +28,29 @@
   var ACCEL = 2800;
   var FRICTION = 3200;
   var MAX_FALL = 1100;
-  var MAX_LEVELS = 5;
+  var MAX_LEVELS = 10;
   var STORE = "portfolio.alex-adventure.";
   var PROFILE_KEY = STORE + "profile";
   var SETTINGS_KEY = STORE + "settings";
 
   var ACHIEVEMENTS = [
     { id: "first-blood", name: "FIRST BLOOD", desc: "Die for the first time." },
-    { id: "trust-no-one", name: "TRUST NO ONE", desc: "Trigger 12 traps in one run." },
+    {
+      id: "trust-no-one",
+      name: "TRUST NO ONE",
+      desc: "Trigger 12 traps in one run.",
+    },
     { id: "survivor", name: "SURVIVOR", desc: "Clear the third sector." },
-    { id: "speed-demon", name: "SPEED DEMON", desc: "Finish a run under 10 minutes." },
-    { id: "unbreakable", name: "UNBREAKABLE", desc: "Finish with zero deaths." },
+    {
+      id: "speed-demon",
+      name: "SPEED DEMON",
+      desc: "Finish a run under 10 minutes.",
+    },
+    {
+      id: "unbreakable",
+      name: "UNBREAKABLE",
+      desc: "Finish with zero deaths.",
+    },
   ];
 
   var DEATH_LINES = [
@@ -101,13 +113,20 @@
     var raw = readJson(SETTINGS_KEY, null);
     var prefersReduced = false;
     try {
-      prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      prefersReduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
     } catch (e) {}
     return {
       muted: !!(raw && raw.muted),
-      volume: raw && typeof raw.volume === "number" ? Math.max(0, Math.min(1, raw.volume)) : 0.55,
+      volume:
+        raw && typeof raw.volume === "number"
+          ? Math.max(0, Math.min(1, raw.volume))
+          : 0.55,
       reducedMotion:
-        raw && typeof raw.reducedMotion === "boolean" ? raw.reducedMotion : prefersReduced,
+        raw && typeof raw.reducedMotion === "boolean"
+          ? raw.reducedMotion
+          : prefersReduced,
     };
   }
 
@@ -127,13 +146,16 @@
     if (hasAchievement(state, id)) return false;
     state.profile.achievements.push(id);
     saveProfile(state.profile);
-    var meta = ACHIEVEMENTS.filter(function (a) { return a.id === id; })[0];
+    var meta = ACHIEVEMENTS.filter(function (a) {
+      return a.id === id;
+    })[0];
     state.toast = {
       text: "ACHIEVEMENT // " + (meta ? meta.name : id.toUpperCase()),
       until: state.clock + 3.4,
       color: "#ffd166",
     };
-    if (state.unlockedThisRun.indexOf(id) === -1) state.unlockedThisRun.push(id);
+    if (state.unlockedThisRun.indexOf(id) === -1)
+      state.unlockedThisRun.push(id);
     sfx(state, "achievement");
     return true;
   }
@@ -144,7 +166,9 @@
   }
 
   function overlap(a, b) {
-    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    return (
+      a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+    );
   }
 
   function deepClone(value) {
@@ -155,7 +179,9 @@
     var s = Math.max(0, Number(seconds) || 0);
     var m = Math.floor(s / 60);
     var rest = s - m * 60;
-    return (m < 10 ? "0" : "") + m + ":" + (rest < 10 ? "0" : "") + rest.toFixed(1);
+    return (
+      (m < 10 ? "0" : "") + m + ":" + (rest < 10 ? "0" : "") + rest.toFixed(1)
+    );
   }
 
   function escapeHtml(value) {
@@ -167,7 +193,8 @@
   }
 
   function levelById(id) {
-    var levels = (window.AlexAdventureLevels && window.AlexAdventureLevels.levels) || [];
+    var levels =
+      (window.AlexAdventureLevels && window.AlexAdventureLevels.levels) || [];
     for (var i = 0; i < levels.length; i++) {
       if (levels[i].id === id) return i;
     }
@@ -198,7 +225,10 @@
       osc.type = type || "square";
       osc.frequency.setValueAtTime(freq, t0);
       amp.gain.setValueAtTime(0.0001, t0);
-      amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain || 0.16) * state.volume, t0 + 0.012);
+      amp.gain.exponentialRampToValueAtTime(
+        Math.max(0.0002, gain || 0.16) * state.volume,
+        t0 + 0.012,
+      );
       amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
       osc.connect(amp);
       amp.connect(ctx.destination);
@@ -262,8 +292,23 @@
       traps: 0,
       coins: 0,
       checkpoint: { x: 70, y: 424 },
-      flags: { gravityDir: 1, gravityActive: false, speedMult: 1, twist: false, dark: false },
-      player: { x: 70, y: 424, w: PLAYER_W, h: PLAYER_H, vx: 0, vy: 0, face: 1, runPhase: 0 },
+      flags: {
+        gravityDir: 1,
+        gravityActive: false,
+        speedMult: 1,
+        twist: false,
+        dark: false,
+      },
+      player: {
+        x: 70,
+        y: 424,
+        w: PLAYER_W,
+        h: PLAYER_H,
+        vx: 0,
+        vy: 0,
+        face: 1,
+        runPhase: 0,
+      },
       cameraX: 0,
       particles: [],
       jumpBuffer: 0,
@@ -331,7 +376,8 @@
   }
 
   function loadLevel(state, index, opts) {
-    var levels = (window.AlexAdventureLevels && window.AlexAdventureLevels.levels) || [];
+    var levels =
+      (window.AlexAdventureLevels && window.AlexAdventureLevels.levels) || [];
     var src = levels[index];
     if (!src) return;
     var level = deepClone(src);
@@ -358,12 +404,22 @@
     state.player.vx = 0;
     state.player.vy = 0;
     state.player.face = 1;
-    state.flags = { gravityDir: 1, gravityActive: false, speedMult: 1, twist: false, dark: false };
+    state.flags = {
+      gravityDir: 1,
+      gravityActive: false,
+      speedMult: 1,
+      twist: false,
+      dark: false,
+    };
     state.groundPlat = null;
     state.jumpBuffer = 0;
     state.coyote = 0;
     state.particles = [];
-    state.cameraX = clamp(spawn.x - VIEW_W * 0.4, 0, Math.max(0, level.width - VIEW_W));
+    state.cameraX = clamp(
+      spawn.x - VIEW_W * 0.4,
+      0,
+      Math.max(0, level.width - VIEW_W),
+    );
     state.status = "playing";
     state.deadT = 0;
     state.clearT = 0;
@@ -421,7 +477,13 @@
     state.player.y = state.checkpoint.y;
     state.player.vx = 0;
     state.player.vy = 0;
-    state.flags = { gravityDir: 1, gravityActive: false, speedMult: 1, twist: state.flags.twist, dark: false };
+    state.flags = {
+      gravityDir: 1,
+      gravityActive: false,
+      speedMult: 1,
+      twist: state.flags.twist,
+      dark: false,
+    };
     state.groundPlat = null;
     state.jumpBuffer = 0;
     state.coyote = 0;
@@ -429,8 +491,16 @@
     state.deadT = 0;
     state.shake = 0;
     state.flash = 0;
-    state.cameraX = clamp(state.checkpoint.x - VIEW_W * 0.4, 0, Math.max(0, level.width - VIEW_W));
-    state.toast = { text: "RESPAWN // " + state.deathLine, until: state.clock + 2.2, color: "#ff9db1" };
+    state.cameraX = clamp(
+      state.checkpoint.x - VIEW_W * 0.4,
+      0,
+      Math.max(0, level.width - VIEW_W),
+    );
+    state.toast = {
+      text: "RESPAWN // " + state.deathLine,
+      until: state.clock + 2.2,
+      color: "#ff9db1",
+    };
     sfx(state, "respawn");
     sync(state);
     focusRoot(state);
@@ -443,11 +513,18 @@
     state.deaths++;
     state.profile.totalDeaths++;
     saveProfile(state.profile);
-    state.deathLine = line || DEATH_LINES[Math.floor(Math.random() * DEATH_LINES.length)];
+    state.deathLine =
+      line || DEATH_LINES[Math.floor(Math.random() * DEATH_LINES.length)];
     state.shake = state.reducedMotion ? 0.2 : 0.65;
     state.flash = state.reducedMotion ? 0.15 : 0.4;
     state.flashColor = "#ff2d55";
-    burst(state, state.player.x + PLAYER_W / 2, state.player.y + PLAYER_H / 2, "#ff4d6d", 18);
+    burst(
+      state,
+      state.player.x + PLAYER_W / 2,
+      state.player.y + PLAYER_H / 2,
+      "#ff4d6d",
+      18,
+    );
     unlock(state, "first-blood");
     sfx(state, "death");
     sync(state);
@@ -461,7 +538,10 @@
     state.flashColor = state.level.palette.accent;
     sfx(state, "clear");
     if (state.levelIndex >= 2) unlock(state, "survivor");
-    if (state.profile.bestLevel < state.levelIndex + 2 && state.levelIndex + 1 < MAX_LEVELS) {
+    if (
+      state.profile.bestLevel < state.levelIndex + 2 &&
+      state.levelIndex + 1 < MAX_LEVELS
+    ) {
       state.profile.bestLevel = state.levelIndex + 2;
       saveProfile(state.profile);
     }
@@ -506,7 +586,11 @@
       p._restore = 0;
     });
     level.hazards.forEach(resetHazard);
-    state.cameraX = clamp(spawn.x - VIEW_W * 0.4, 0, Math.max(0, level.width - VIEW_W));
+    state.cameraX = clamp(
+      spawn.x - VIEW_W * 0.4,
+      0,
+      Math.max(0, level.width - VIEW_W),
+    );
     state.toast = {
       text: "SECRET SECTOR // THE EXIT IS A LIE.",
       until: state.clock + 4,
@@ -622,7 +706,15 @@
     return levels
       .map(function (l, i) {
         var active = i === state.levelIndex && state.status !== "start";
-        return '<span class="alex-chip ' + (active ? "is-active" : "") + '">' + (i + 1) + " " + escapeHtml(l.name) + "</span>";
+        return (
+          '<span class="alex-chip ' +
+          (active ? "is-active" : "") +
+          '">' +
+          (i + 1) +
+          " " +
+          escapeHtml(l.name) +
+          "</span>"
+        );
       })
       .join("");
   }
@@ -630,11 +722,13 @@
   function buildHtml(state) {
     var levels = window.AlexAdventureLevels.levels;
     return (
-      '<div class="alex-root" data-alex-root data-alex-tab="' + escapeHtml(state.tab.id) + '" tabindex="0">' +
+      '<div class="alex-root" data-alex-root data-alex-tab="' +
+      escapeHtml(state.tab.id) +
+      '" tabindex="0">' +
       "<style>" +
       ".alex-root{position:relative;width:100%;height:100%;min-height:360px;background:#03050b;color:#dff8ff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;outline:none;user-select:none;-webkit-user-select:none;}" +
       ".alex-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4px;}" +
-      ".alex-stage{position:relative;width:100%;max-width:1120px;aspect-ratio:16/9;max-height:100%;background:#04060d;border:1px solid rgba(56,249,215,.28);box-shadow:0 0 40px rgba(56,249,215,.08),inset 0 0 80px rgba(0,0,0,.8);overflow:hidden;}" +
+      ".alex-stage{position:relative;width:100%;max-width:1120px;aspect-ratio:16/9;max-height:100%;background:#04060d;border-bottom:1px solid rgba(56,249,215,.28);border-top:1px solid rgba(56,249,215,.28);box-shadow:0 0 40px rgba(56,249,215,.08),inset 0 0 80px rgba(0,0,0,.8);overflow:hidden;}" +
       "@media (max-height:600px){.alex-stage{width:auto;height:100%;}}" +
       ".alex-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain;touch-action:none;}" +
       ".alex-hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 8px;background:linear-gradient(180deg,rgba(3,5,11,.92),rgba(3,5,11,0));font-size:10px;letter-spacing:.08em;z-index:8;pointer-events:none;}" +
@@ -680,17 +774,21 @@
       ".alex-touch button:active{background:rgba(56,249,215,.3);}" +
       "@media (max-width:420px){.alex-touch button{width:42px;height:42px;}}" +
       "@media (pointer:coarse),(max-width:820px){.alex-touch{display:flex;}}" +
-      "@media (pointer:coarse),(max-width:820px){.alex-root[data-alex-menu=\"1\"] .alex-stage{width:100%;height:100%;max-height:100%;aspect-ratio:auto;}.alex-root[data-alex-menu=\"1\"] .alex-screen{padding:8px;align-items:flex-start;}.alex-root[data-alex-menu=\"1\"] .alex-card{padding:12px;}}" +
+      '@media (pointer:coarse),(max-width:820px){.alex-root[data-alex-menu="1"] .alex-stage{width:100%;height:100%;max-height:100%;aspect-ratio:auto;}.alex-root[data-alex-menu="1"] .alex-screen{padding:8px;align-items:flex-start;}.alex-root[data-alex-menu="1"] .alex-card{padding:12px;}}' +
       ".alex-scan{position:absolute;inset:0;z-index:7;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(255,255,255,.032) 0 1px,transparent 1px 3px);mix-blend-mode:overlay;}" +
       ".alex-vignette{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}" +
       ".alex-kbd{border:1px solid rgba(88,120,138,.5);padding:0 4px;color:#bffbf3;font-size:10px;}" +
       "</style>" +
       '<div class="alex-frame"><div class="alex-stage">' +
-      '<canvas data-alex-canvas width="' + VIEW_W + '" height="' + VIEW_H + '"></canvas>' +
+      '<canvas data-alex-canvas width="' +
+      VIEW_W +
+      '" height="' +
+      VIEW_H +
+      '"></canvas>' +
       '<div class="alex-vignette"></div><div class="alex-scan"></div>' +
       // HUD
       '<div class="alex-hud">' +
-      '<div class="alex-hud-item"><span>SECTOR</span><b data-alex-hud-level>1 / 5</b></div>' +
+      '<div class="alex-hud-item"><span>SECTOR</span><b data-alex-hud-level>1 / 10</b></div>' +
       '<div class="alex-hud-item is-level"><span>LEVEL</span><b data-alex-hud-name>THE BEGINNING</b></div>' +
       '<div class="alex-hud-item is-time"><span>TIME</span><b data-alex-hud-time>00:00.0</b></div>' +
       '<div class="alex-hud-item is-deaths"><span>DEATHS</span><b data-alex-hud-deaths>0</b></div>' +
@@ -709,8 +807,12 @@
       '<div class="alex-title">ALEX ADVENTURE</div>' +
       '<div class="alex-sub">THE EXIT IS A LIE.</div>' +
       '<div class="alex-copy">A handcrafted troll platformer in five sectors. Every trap is deterministic: it can be learned, it can be dodged, and it will absolutely be blamed on you.</div>' +
-      '<div class="alex-chips">' + levelChips(state) + "</div>" +
-      '<div class="alex-grid" data-alex-start-stats>' + profileSummary(state) + "</div>" +
+      '<div class="alex-chips">' +
+      levelChips(state) +
+      "</div>" +
+      '<div class="alex-grid" data-alex-start-stats>' +
+      profileSummary(state) +
+      "</div>" +
       '<div class="alex-col2">' +
       '<div><div class="alex-kicker">CONTROLS</div><div class="alex-copy">' +
       '<span class="alex-kbd">← →</span> / <span class="alex-kbd">A D</span> move · ' +
@@ -722,7 +824,9 @@
       achievementBadges(state.profile) +
       "</div></div></div>" +
       '<div class="alex-kicker" style="margin-top:8px;">LOCAL LEADERBOARD</div>' +
-      '<div data-alex-start-board>' + leaderboardRows(state.profile) + "</div>" +
+      "<div data-alex-start-board>" +
+      leaderboardRows(state.profile) +
+      "</div>" +
       '<div class="alex-actions">' +
       '<button type="button" class="alex-btn is-primary" data-game-action="start">START RUN</button>' +
       '<button type="button" class="alex-btn" data-game-action="mute" data-alex-start-mute>SND ON</button>' +
@@ -765,7 +869,7 @@
       '<div class="alex-kicker" style="margin-top:8px;">ACHIEVEMENTS THIS RUN</div>' +
       '<div class="alex-badges" data-alex-victory-badges></div>' +
       '<div class="alex-kicker" style="margin-top:8px;">LOCAL LEADERBOARD</div>' +
-      '<div data-alex-victory-board></div>' +
+      "<div data-alex-victory-board></div>" +
       '<div class="alex-actions"><button type="button" class="alex-btn is-primary" data-game-action="start">RUN IT BACK</button>' +
       '<button type="button" class="alex-btn" data-game-action="mute" data-alex-victory-mute>SND ON</button>' +
       '<button type="button" class="alex-btn is-danger" data-game-action="exit">BACK TO TERMINAL</button></div></div></div>' +
@@ -796,7 +900,9 @@
     try {
       state.root.focus({ preventScroll: true });
     } catch (e) {
-      try { state.root.focus(); } catch (err) {}
+      try {
+        state.root.focus();
+      } catch (err) {}
     }
   }
 
@@ -809,7 +915,14 @@
   }
 
   function screenName(status) {
-    if (status === "start" || status === "paused" || status === "dead" || status === "clear" || status === "twist" || status === "victory") {
+    if (
+      status === "start" ||
+      status === "paused" ||
+      status === "dead" ||
+      status === "clear" ||
+      status === "twist" ||
+      status === "victory"
+    ) {
       return status;
     }
     return "";
@@ -818,13 +931,18 @@
   function syncHud(state) {
     if (!state.root) return;
     var level = state.level;
-    setText(state, "[data-alex-hud-level]", (state.levelIndex + 1) + " / " + MAX_LEVELS);
+    setText(
+      state,
+      "[data-alex-hud-level]",
+      state.levelIndex + 1 + " / " + MAX_LEVELS,
+    );
     setText(state, "[data-alex-hud-name]", level ? level.name : "--");
     setText(state, "[data-alex-hud-time]", formatTime(state.time));
     setText(state, "[data-alex-hud-deaths]", String(state.deaths));
     setText(state, "[data-alex-hud-traps]", String(state.traps));
     var pauseBtn = q(state, "[data-alex-pause-btn]");
-    if (pauseBtn) pauseBtn.textContent = state.status === "paused" ? "RESUME" : "PAUSE";
+    if (pauseBtn)
+      pauseBtn.textContent = state.status === "paused" ? "RESUME" : "PAUSE";
     var toastEl = q(state, "[data-alex-toast]");
     if (toastEl) {
       var show = state.toast && state.clock < state.toast.until;
@@ -839,9 +957,13 @@
       var glitchEl = q(state, "[data-alex-twist-glitch]");
       if (glitchEl) {
         if (state.twistT > 1.2) {
-          glitchEl.textContent = "VERIFYING EXIT… VERIFYING EXIT… VERIFYING EXIT…";
+          glitchEl.textContent =
+            "VERIFYING EXIT… VERIFYING EXIT… VERIFYING EXIT…";
         } else {
-          glitchEl.textContent = Math.floor(state.clock * 7) % 2 ? "ERROR: EXIT NOT FOUND." : "THE EXIT IS A LIE.";
+          glitchEl.textContent =
+            Math.floor(state.clock * 7) % 2
+              ? "ERROR: EXIT NOT FOUND."
+              : "THE EXIT IS A LIE.";
           glitchEl.style.color = "#ff4d6d";
         }
       }
@@ -855,22 +977,32 @@
     var wanted = screenName(state.status);
     var screens = state.root.querySelectorAll("[data-alex-screen]");
     for (var i = 0; i < screens.length; i++) {
-      screens[i].classList.toggle("is-off", screens[i].getAttribute("data-alex-screen") !== wanted);
+      screens[i].classList.toggle(
+        "is-off",
+        screens[i].getAttribute("data-alex-screen") !== wanted,
+      );
     }
     state.root.setAttribute(
       "data-alex-menu",
       state.status === "start" || state.status === "victory" ? "1" : "0",
     );
 
-    var muteButtons = state.root.querySelectorAll("[data-alex-mute-btn],[data-alex-start-mute],[data-alex-victory-mute]");
-    for (var m = 0; m < muteButtons.length; m++) muteButtons[m].textContent = soundLabel(state);
+    var muteButtons = state.root.querySelectorAll(
+      "[data-alex-mute-btn],[data-alex-start-mute],[data-alex-victory-mute]",
+    );
+    for (var m = 0; m < muteButtons.length; m++)
+      muteButtons[m].textContent = soundLabel(state);
     var reduceBtn = q(state, "[data-alex-reduce-btn]");
     if (reduceBtn) reduceBtn.textContent = motionLabel(state);
     var pauseReduce = q(state, "[data-alex-pause-reduce]");
     if (pauseReduce) pauseReduce.textContent = motionLabel(state);
     var volLabel = q(state, "[data-alex-volume]");
     if (volLabel) {
-      volLabel.textContent = "VOLUME " + Math.round(state.volume * 100) + "%" + (state.muted ? " · MUTED" : "");
+      volLabel.textContent =
+        "VOLUME " +
+        Math.round(state.volume * 100) +
+        "%" +
+        (state.muted ? " · MUTED" : "");
     }
 
     if (state.status === "start") {
@@ -887,38 +1019,67 @@
     }
 
     if (state.status === "clear" && level) {
-      setText(state, "[data-alex-clear-name]", "SECTOR " + (state.levelIndex + 1) + " // " + level.name);
+      setText(
+        state,
+        "[data-alex-clear-name]",
+        "SECTOR " + (state.levelIndex + 1) + " // " + level.name,
+      );
     }
 
     if (state.status === "twist") {
       var twistStats = q(state, "[data-alex-twist-stats]");
       if (twistStats) {
         twistStats.innerHTML =
-          '<div class="alex-stat"><span>TIME</span><b>' + formatTime(state.time + 0.1) + "</b></div>" +
-          '<div class="alex-stat"><span>DEATHS</span><b>' + state.deaths + "</b></div>" +
-          '<div class="alex-stat"><span>TRAPS</span><b>' + state.traps + "</b></div>";
+          '<div class="alex-stat"><span>TIME</span><b>' +
+          formatTime(state.time + 0.1) +
+          "</b></div>" +
+          '<div class="alex-stat"><span>DEATHS</span><b>' +
+          state.deaths +
+          "</b></div>" +
+          '<div class="alex-stat"><span>TRAPS</span><b>' +
+          state.traps +
+          "</b></div>";
       }
-      setText(state, "[data-alex-twist-glitch]", "VERIFYING EXIT… VERIFYING EXIT… VERIFYING EXIT…");
+      setText(
+        state,
+        "[data-alex-twist-glitch]",
+        "VERIFYING EXIT… VERIFYING EXIT… VERIFYING EXIT…",
+      );
     }
 
     if (state.status === "victory") {
       var victoryStats = q(state, "[data-alex-victory-stats]");
       if (victoryStats) {
         victoryStats.innerHTML =
-          '<div class="alex-stat"><span>CLEAR TIME</span><b>' + formatTime(state.time) + "</b></div>" +
-          '<div class="alex-stat"><span>DEATHS</span><b>' + state.deaths + "</b></div>" +
-          '<div class="alex-stat"><span>TRAPS</span><b>' + state.traps + "</b></div>" +
-          '<div class="alex-stat"><span>COINS</span><b>' + state.coins + "</b></div>";
+          '<div class="alex-stat"><span>CLEAR TIME</span><b>' +
+          formatTime(state.time) +
+          "</b></div>" +
+          '<div class="alex-stat"><span>DEATHS</span><b>' +
+          state.deaths +
+          "</b></div>" +
+          '<div class="alex-stat"><span>TRAPS</span><b>' +
+          state.traps +
+          "</b></div>" +
+          '<div class="alex-stat"><span>COINS</span><b>' +
+          state.coins +
+          "</b></div>";
       }
       var victoryBadges = q(state, "[data-alex-victory-badges]");
       if (victoryBadges) {
         if (!state.unlockedThisRun.length) {
-          victoryBadges.innerHTML = '<span class="alex-dim">No new achievements. The traps still respect you.</span>';
+          victoryBadges.innerHTML =
+            '<span class="alex-dim">No new achievements. The traps still respect you.</span>';
         } else {
           victoryBadges.innerHTML = state.unlockedThisRun
             .map(function (id) {
-              var meta = ACHIEVEMENTS.filter(function (a) { return a.id === id; })[0];
-              return '<span class="alex-badge is-earned">' + escapeHtml(meta ? meta.name : id) + "</span>";
+              var meta = ACHIEVEMENTS.filter(function (a) {
+                return a.id === id;
+              })[0];
+              return (
+                '<span class="alex-badge is-earned">' +
+                escapeHtml(meta ? meta.name : id) +
+                "</span>"
+              );
             })
             .join("");
         }
@@ -954,10 +1115,13 @@
         var key = btn.getAttribute("data-alex-hold");
         function press(e) {
           e.preventDefault();
-          try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch (err) {}
           audioCtx(state);
           setHold(state, key, true);
-          if (state.status === "start" || state.status === "victory") startRun(state);
+          if (state.status === "start" || state.status === "victory")
+            startRun(state);
           else if (state.status === "dead") respawn(state);
           else if (state.status === "paused") {
             state.status = "playing";
@@ -972,16 +1136,23 @@
         btn.addEventListener("pointerup", release);
         btn.addEventListener("pointercancel", release);
         btn.addEventListener("lostpointercapture", release);
-        btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        btn.addEventListener("contextmenu", function (e) {
+          e.preventDefault();
+        });
       })(buttons[i]);
     }
     root.addEventListener("pointerdown", function (e) {
       audioCtx(state);
-      if (state.status === "paused" && !e.target.closest("[data-game-action]")) {
+      if (
+        state.status === "paused" &&
+        !e.target.closest("[data-game-action]")
+      ) {
         // Clicking the playfield while paused resumes, matching arcade habits.
       }
       if (e.target.closest("canvas") && state.status === "playing") {
-        try { root.focus(); } catch (err) {}
+        try {
+          root.focus();
+        } catch (err) {}
       }
     });
     root.addEventListener("contextmenu", function (e) {
@@ -1016,7 +1187,9 @@
     state.last = performance.now();
     bindPointer(state);
     sync(state);
-    try { root.focus(); } catch (e) {}
+    try {
+      root.focus();
+    } catch (e) {}
     state.raf = requestAnimationFrame(function (ts) {
       loop(state, ts);
     });
@@ -1053,7 +1226,8 @@
 
   function registerState(state) {
     if (!window.__alexStates) window.__alexStates = [];
-    if (window.__alexStates.indexOf(state) === -1) window.__alexStates.push(state);
+    if (window.__alexStates.indexOf(state) === -1)
+      window.__alexStates.push(state);
     ensureGlobalListeners();
   }
 
@@ -1077,8 +1251,15 @@
       for (var i = 0; i < states.length; i++) {
         var s = states[i];
         if (key === "ArrowLeft" || lower === "a") setHold(s, "left", false);
-        else if (key === "ArrowRight" || lower === "d") setHold(s, "right", false);
-        else if (key === " " || key === "Spacebar" || lower === "w" || key === "ArrowUp") setHold(s, "jump", false);
+        else if (key === "ArrowRight" || lower === "d")
+          setHold(s, "right", false);
+        else if (
+          key === " " ||
+          key === "Spacebar" ||
+          lower === "w" ||
+          key === "ArrowUp"
+        )
+          setHold(s, "jump", false);
       }
     });
 
@@ -1116,7 +1297,13 @@
     state.player.y = state.checkpoint.y;
     state.player.vx = 0;
     state.player.vy = 0;
-    state.flags = { gravityDir: 1, gravityActive: false, speedMult: 1, twist: state.flags.twist, dark: false };
+    state.flags = {
+      gravityDir: 1,
+      gravityActive: false,
+      speedMult: 1,
+      twist: state.flags.twist,
+      dark: false,
+    };
     state.groundPlat = null;
     state.jumpBuffer = 0;
     state.coyote = 0;
@@ -1126,8 +1313,16 @@
     state.twistT = 0;
     state.shake = 0;
     state.flash = 0;
-    state.cameraX = clamp(state.checkpoint.x - VIEW_W * 0.4, 0, Math.max(0, level.width - VIEW_W));
-    state.toast = { text: "SECTOR RESTARTED // " + level.name, until: state.clock + 2.2, color: level.palette.accent };
+    state.cameraX = clamp(
+      state.checkpoint.x - VIEW_W * 0.4,
+      0,
+      Math.max(0, level.width - VIEW_W),
+    );
+    state.toast = {
+      text: "SECTOR RESTARTED // " + level.name,
+      until: state.clock + 2.2,
+      color: level.palette.accent,
+    };
     sfx(state, "respawn");
     sync(state);
     focusRoot(state);
@@ -1174,7 +1369,11 @@
       return true;
     }
     if (act === "vol-down" || act === "vol-up") {
-      state.volume = clamp(state.volume + (act === "vol-up" ? 0.1 : -0.1), 0, 1);
+      state.volume = clamp(
+        state.volume + (act === "vol-up" ? 0.1 : -0.1),
+        0,
+        1,
+      );
       saveSettings(state);
       if (!state.muted) sfx(state, "coin");
       sync(state);
@@ -1200,25 +1399,46 @@
   function handleKey(tab, e, helpers) {
     var state = ensure(tab);
     if (!state) return false;
-    if (e.target && e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true],[data-game-input]")) {
+    if (
+      e.target &&
+      e.target.closest &&
+      e.target.closest(
+        "input,textarea,select,[contenteditable=true],[data-game-input]",
+      )
+    ) {
       return false;
     }
     var key = e.key;
     var lower = String(key).toLowerCase();
     var handled = false;
 
-    if (state.status === "start" && (key === "Enter" || key === " " || key === "Spacebar")) {
+    if (
+      state.status === "start" &&
+      (key === "Enter" || key === " " || key === "Spacebar")
+    ) {
       startRun(state);
       audioCtx(state);
       handled = true;
-    } else if (state.status === "victory" && (key === "Enter" || key === " " || key === "Spacebar")) {
+    } else if (
+      state.status === "victory" &&
+      (key === "Enter" || key === " " || key === "Spacebar")
+    ) {
       startRun(state);
       handled = true;
-    } else if (state.status === "dead" && (key === "Enter" || lower === "r" || key === " ")) {
+    } else if (
+      state.status === "dead" &&
+      (key === "Enter" || lower === "r" || key === " ")
+    ) {
       respawn(state);
       handled = true;
     } else if (state.status === "paused") {
-      if (key === "Escape" || lower === "p" || key === "Enter" || key === " " || key === "Spacebar") {
+      if (
+        key === "Escape" ||
+        lower === "p" ||
+        key === "Enter" ||
+        key === " " ||
+        key === "Spacebar"
+      ) {
         state.status = "playing";
         sync(state);
         handled = true;
@@ -1254,7 +1474,12 @@
         } else if (key === "ArrowRight" || lower === "d") {
           state.keys.right = true;
           handled = true;
-        } else if (key === " " || key === "Spacebar" || lower === "w" || key === "ArrowUp") {
+        } else if (
+          key === " " ||
+          key === "Spacebar" ||
+          lower === "w" ||
+          key === "ArrowUp"
+        ) {
           if (!e.repeat) {
             state.jumpBuffer = 0.13;
             state.keys.jump = true;
@@ -1294,7 +1519,13 @@
     if (p._gone) return false;
     if (p.type === "fake" || p.type === "spikebase") return false;
     if (p.secretLock && !state.flags.twist) return false;
-    return p.type === "solid" || p.type === "crumble" || p.type === "moving" || p.type === "invisible" || p.type === "sink";
+    return (
+      p.type === "solid" ||
+      p.type === "crumble" ||
+      p.type === "moving" ||
+      p.type === "invisible" ||
+      p.type === "sink"
+    );
   }
 
   function updatePlatforms(state, dt) {
@@ -1304,7 +1535,12 @@
       if (p.type === "moving") {
         p._px = p._x;
         p._py = p._y;
-        var k = (Math.sin((state.time / (p.duration || 2.5)) * Math.PI * 2 + (p.phase || 0)) + 1) / 2;
+        var k =
+          (Math.sin(
+            (state.time / (p.duration || 2.5)) * Math.PI * 2 + (p.phase || 0),
+          ) +
+            1) /
+          2;
         p._x = p.ax + (p.bx - p.ax) * k;
         p._y = p.ay + (p.by - p.ay) * k;
         if (state.groundPlat === p) {
@@ -1321,7 +1557,10 @@
             p._y = p.y + 90;
             p._gone = true;
             p._restore = p.restore || 4;
-            state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.32);
+            state.shake = Math.max(
+              state.shake,
+              state.reducedMotion ? 0.1 : 0.32,
+            );
             burst(state, p._x + p.w / 2, p.y + 8, "#38f9d7", 12);
             sfx(state, "land");
           }
@@ -1358,7 +1597,10 @@
           if (h._t <= 0) {
             h._active = true;
             burst(state, h.x + h.w / 2, h.y + 6, "#ff4d6d", 10);
-            state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.35);
+            state.shake = Math.max(
+              state.shake,
+              state.reducedMotion ? 0.1 : 0.35,
+            );
             sfx(state, "trap");
           }
         }
@@ -1379,7 +1621,10 @@
               h.y = GROUND_Y - h.h;
               h._landed = true;
               h._breakT = 0.9;
-              state.shake = Math.max(state.shake, state.reducedMotion ? 0.15 : 0.55);
+              state.shake = Math.max(
+                state.shake,
+                state.reducedMotion ? 0.15 : 0.55,
+              );
               burst(state, h.x + h.w / 2, GROUND_Y, "#ff9f43", 14);
             }
           } else {
@@ -1387,7 +1632,10 @@
             if (h._breakT <= 0) {
               h._gone = true;
               burst(state, h.x + h.w / 2, GROUND_Y - h.h / 2, "#ff9f43", 18);
-              state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.32);
+              state.shake = Math.max(
+                state.shake,
+                state.reducedMotion ? 0.1 : 0.32,
+              );
               sfx(state, "land");
             }
           }
@@ -1403,17 +1651,28 @@
           if (h._t <= 0) {
             h._slid = true;
             h._targetX = h._baseX + (h.slideX || 0);
-            state.shake = Math.max(state.shake, state.reducedMotion ? 0.06 : 0.18);
+            state.shake = Math.max(
+              state.shake,
+              state.reducedMotion ? 0.06 : 0.18,
+            );
             sfx(state, "trap");
           }
         }
         if (h._slid && Math.abs(h.x - h._targetX) > 0.01) {
           var sdir = h._targetX > h.x ? 1 : -1;
           var sstep = (h.speed || 480) * dt;
-          h.x = sdir > 0 ? Math.min(h._targetX, h.x + sstep) : Math.max(h._targetX, h.x - sstep);
+          h.x =
+            sdir > 0
+              ? Math.min(h._targetX, h.x + sstep)
+              : Math.max(h._targetX, h.x - sstep);
         }
       } else if (h.kind === "saw") {
-        if (!h._chasing && !h._chaseDone && h.chaseTriggerX != null && p.x + p.w / 2 > h.chaseTriggerX) {
+        if (
+          !h._chasing &&
+          !h._chaseDone &&
+          h.chaseTriggerX != null &&
+          p.x + p.w / 2 > h.chaseTriggerX
+        ) {
           h._chasing = true;
           h._chaseT = 0;
           state.traps++;
@@ -1422,8 +1681,8 @@
         if (h._chasing) {
           var speed = h.chaseSpeed || 200;
           var maxX = h.chaseMaxX != null ? h.chaseMaxX : h._x0 + 400;
-          var dx = (p.x + p.w / 2) - (h.x + h.w / 2);
-          var dy = (p.y + p.h / 2) - (h.y + h.h / 2);
+          var dx = p.x + p.w / 2 - (h.x + h.w / 2);
+          var dy = p.y + p.h / 2 - (h.y + h.h / 2);
           var dist = Math.sqrt(dx * dx + dy * dy) || 1;
           var step = Math.min(speed * dt, dist);
           var nextX = h.x + (dx / dist) * step;
@@ -1433,20 +1692,32 @@
           h.x = Math.max(h._x0 - (h.moveX || 0), Math.min(maxX, nextX));
           h.y = Math.max(minY, Math.min(boundY, nextY));
           h._chaseT += dt;
-          if (h.x >= maxX - 0.5 || (h.chaseDuration && h._chaseT >= h.chaseDuration)) {
+          if (
+            h.x >= maxX - 0.5 ||
+            (h.chaseDuration && h._chaseT >= h.chaseDuration)
+          ) {
             h._chasing = false;
             h._chaseDone = true;
           }
         } else if (!h._chaseDone) {
-          var phase = (state.time / (h.duration || 2.4)) * Math.PI * 2 + (h.phase || 0);
+          var phase =
+            (state.time / (h.duration || 2.4)) * Math.PI * 2 + (h.phase || 0);
           h.x = h._x0 + Math.sin(phase) * (h.moveX || 0);
           h.y = h._y0 + Math.sin(phase) * (h.moveY || 0);
         }
       }
 
-      var dangerous = !h._gone && (h.kind === "spike" || h.kind === "slide" || h.kind === "saw" || (h._armed && (h.kind !== "pop" || h._active)));
+      var dangerous =
+        !h._gone &&
+        (h.kind === "spike" ||
+          h.kind === "slide" ||
+          h.kind === "saw" ||
+          (h._armed && (h.kind !== "pop" || h._active)));
       if (dangerous && overlap(p, h)) {
-        die(state, h.kind === "drop" ? "GRAVITY SAID NO." : "SPIKES: 1 // YOU: 0");
+        die(
+          state,
+          h.kind === "drop" ? "GRAVITY SAID NO." : "SPIKES: 1 // YOU: 0",
+        );
         return;
       }
     }
@@ -1466,7 +1737,11 @@
           state.flags.gravityActive = true;
           state.flags.gravityDir = -1;
           state.player.vy = -140;
-          state.toast = { text: "GRAVITY // INVERTED", until: state.clock + 1.6, color: "#a855f7" };
+          state.toast = {
+            text: "GRAVITY // INVERTED",
+            until: state.clock + 1.6,
+            color: "#a855f7",
+          };
           sfx(state, "trap");
         } else if (!inside && state.flags.gravityActive) {
           state.flags.gravityActive = false;
@@ -1478,7 +1753,11 @@
         if (state.flags.speedMult !== want) {
           state.flags.speedMult = want;
           if (inside) {
-            state.toast = { text: "TURBO // " + Math.round(want * 100) + "%", until: state.clock + 1.6, color: "#ffd166" };
+            state.toast = {
+              text: "TURBO // " + Math.round(want * 100) + "%",
+              until: state.clock + 1.6,
+              color: "#ffd166",
+            };
             sfx(state, "trap");
           }
         }
@@ -1589,10 +1868,18 @@
     // Fake floors react but never hold you up.
     for (var f = 0; f < level.platforms.length; f++) {
       var fp = level.platforms[f];
-      if (fp.type === "fake" && !fp._gone && overlap(p, { x: fp._x, y: fp._y, w: fp.w, h: fp.h })) {
+      if (
+        fp.type === "fake" &&
+        !fp._gone &&
+        overlap(p, { x: fp._x, y: fp._y, w: fp.w, h: fp.h })
+      ) {
         fp._gone = true;
         state.traps++;
-        state.toast = { text: "PLATFORM.EXE // not a platform", until: state.clock + 2, color: "#ff9f43" };
+        state.toast = {
+          text: "PLATFORM.EXE // not a platform",
+          until: state.clock + 2,
+          color: "#ff9f43",
+        };
         state.shake = Math.max(state.shake, state.reducedMotion ? 0.08 : 0.2);
         sfx(state, "trap");
       }
@@ -1606,7 +1893,11 @@
         coin._taken = true;
         if (coin.fake) {
           state.traps++;
-          state.toast = { text: "COIN.EXE // definitely not a coin", until: state.clock + 2.2, color: "#ff4d6d" };
+          state.toast = {
+            text: "COIN.EXE // definitely not a coin",
+            until: state.clock + 2.2,
+            color: "#ff4d6d",
+          };
           state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.28);
           burst(state, coin.x + 8, coin.y + 8, "#ff4d6d", 10);
           armNearestPop(state, coin.x);
@@ -1627,12 +1918,20 @@
         cp._hit = true;
         if (cp.fake) {
           state.traps++;
-          state.toast = { text: "CHECKPOINT.EXE // nothing was saved.", until: state.clock + 2.8, color: "#ff4d6d" };
+          state.toast = {
+            text: "CHECKPOINT.EXE // nothing was saved.",
+            until: state.clock + 2.8,
+            color: "#ff4d6d",
+          };
           state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.3);
           sfx(state, "trap");
         } else {
           state.checkpoint = { x: cp.x - PLAYER_W / 2, y: cp.y - PLAYER_H - 4 };
-          state.toast = { text: "CHECKPOINT SAVED // " + level.name, until: state.clock + 2.2, color: level.palette.accent };
+          state.toast = {
+            text: "CHECKPOINT SAVED // " + level.name,
+            until: state.clock + 2.2,
+            color: level.palette.accent,
+          };
           burst(state, cp.x, cp.y - 34, level.palette.accent, 12);
           sfx(state, "checkpoint");
         }
@@ -1650,8 +1949,15 @@
             beginTwist(state);
           } else {
             state.traps++;
-            state.toast = { text: "DOOR.EXE HAS STOPPED WORKING.", until: state.clock + 2.4, color: "#ff4d6d" };
-            state.shake = Math.max(state.shake, state.reducedMotion ? 0.1 : 0.25);
+            state.toast = {
+              text: "DOOR.EXE HAS STOPPED WORKING.",
+              until: state.clock + 2.4,
+              color: "#ff4d6d",
+            };
+            state.shake = Math.max(
+              state.shake,
+              state.reducedMotion ? 0.1 : 0.25,
+            );
             sfx(state, "trap");
           }
         } else {
@@ -1699,7 +2005,11 @@
 
   function updateCamera(state, dt) {
     var level = state.level;
-    var target = clamp(state.player.x - VIEW_W * 0.4, 0, Math.max(0, level.width - VIEW_W));
+    var target = clamp(
+      state.player.x - VIEW_W * 0.4,
+      0,
+      Math.max(0, level.width - VIEW_W),
+    );
     state.cameraX += (target - state.cameraX) * Math.min(1, dt * 7);
   }
 
@@ -1862,7 +2172,10 @@
       return;
     }
 
-    var shaky = p.type === "crumble" && p._standT > 0 ? Math.sin(state.clock * 46) * Math.min(2.4, p._standT * 8) : 0;
+    var shaky =
+      p.type === "crumble" && p._standT > 0
+        ? Math.sin(state.clock * 46) * Math.min(2.4, p._standT * 8)
+        : 0;
     var px = x + shaky;
     var fill = "#0a1622";
     var edge = pal.accent;
@@ -2039,7 +2352,8 @@
     for (var i = 0; i < level.checkpoints.length; i++) {
       var cp = level.checkpoints[i];
       var active = cp._hit;
-      var color = active ? level.palette.accent : "rgba(190,220,235,0.7)";
+      var color =
+        active && !cp.fake ? level.palette.accent : "rgba(190,220,235,0.7)";
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2051,10 +2365,13 @@
       ctx.lineTo(cp.x + 17, cp.y - 36);
       ctx.lineTo(cp.x, cp.y - 28);
       ctx.closePath();
-      ctx.fillStyle = active ? level.palette.accent : "rgba(190,220,235,0.55)";
+      ctx.fillStyle =
+        active && !cp.fake ? level.palette.accent : "rgba(190,220,235,0.55)";
       ctx.fill();
       if (active) {
-        ctx.fillStyle = "rgba(56,249,215,0.5)";
+        ctx.fillStyle = cp.fake
+          ? "rgba(190,220,235,0.55)"
+          : "rgba(56,249,215,0.5)";
         ctx.fillRect(cp.x - 3, cp.y - 3, 6, 3);
       }
     }
@@ -2140,7 +2457,13 @@
     if (state.flags.dark) {
       ctx.fillStyle = "rgba(56,249,215,0.06)";
       ctx.beginPath();
-      ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 6 + Math.sin(state.clock * 4) * 1.2, 0, Math.PI * 2);
+      ctx.arc(
+        p.x + p.w / 2,
+        p.y + p.h / 2,
+        6 + Math.sin(state.clock * 4) * 1.2,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
   }
@@ -2187,8 +2510,10 @@
     ctx.save();
     ctx.translate(-state.cameraX + sx, sy);
     drawSigns(ctx, level);
-    for (var i = 0; i < level.platforms.length; i++) drawPlatform(ctx, level.platforms[i], state, pal);
-    for (var h = 0; h < level.hazards.length; h++) drawHazards(ctx, level.hazards[h], state, pal);
+    for (var i = 0; i < level.platforms.length; i++)
+      drawPlatform(ctx, level.platforms[i], state, pal);
+    for (var h = 0; h < level.hazards.length; h++)
+      drawHazards(ctx, level.hazards[h], state, pal);
     drawCoins(ctx, level, state);
     drawCheckpoints(ctx, level, state);
     drawExits(ctx, level, state);
@@ -2212,7 +2537,7 @@
     ctx.fillRect(0, VIEW_H - 3, VIEW_W * progress, 3);
 
     if (!state.reducedMotion) {
-      var band = (state.clock * 90) % (VIEW_H + 120) - 120;
+      var band = ((state.clock * 90) % (VIEW_H + 120)) - 120;
       var bandGrad = ctx.createLinearGradient(0, band, 0, band + 90);
       bandGrad.addColorStop(0, "rgba(255,255,255,0)");
       bandGrad.addColorStop(0.5, "rgba(120,255,240,0.025)");
@@ -2254,8 +2579,12 @@
       if (state) startRun(state);
     },
     _debug: {
-      state: function (tab) { return tab && tab.alexState; },
-      levels: function () { return (window.AlexAdventureLevels || {}).levels || []; },
+      state: function (tab) {
+        return tab && tab.alexState;
+      },
+      levels: function () {
+        return (window.AlexAdventureLevels || {}).levels || [];
+      },
       step: function (tab, dt) {
         var state = ensure(tab);
         if (state) update(state, dt || 1 / 60);
