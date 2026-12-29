@@ -59,6 +59,7 @@
     <script src="./engines/alex-adventure-levels.js"></script>
     <script src="./engines/alex-adventure.js"></script>
     <script src="./engines/one-way-maze.js"></script>
+    <script src="./engines/chatbot.js"></script>
     <script src="./game.js"></script>
     <script id="tailwind-config">
       /** @type {import('tailwindcss').Config} */
@@ -620,6 +621,22 @@
             </button>
           </div>
 
+          <!-- Yuki Assistant Button -->
+          <button
+            id="btn-yuki"
+            type="button"
+            title="Meet Yuki, Alex's assistant (command: yuki)"
+            aria-label="Open Yuki assistant"
+            class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-surface text-accent border border-outline text-label-sm transition-colors duration-state-change ease-state-change hover:text-accent hover:border-accent/50 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <span
+              class="material-symbols-outlined text-[14px]"
+              aria-hidden="true"
+              >smart_toy</span
+            >
+            <span class="hidden xl:inline">yuki</span>
+          </button>
+
           <!-- Quick Split Controls -->
           <div
             class="hidden lg:flex items-center gap-gutter-xs pr-gutter-sm border-r border-outline"
@@ -1142,6 +1159,10 @@
           { name: "split", desc: "Split active pane (vertical | horizontal)" },
           { name: "unsplit", desc: "Close active split pane" },
           { name: "newtab", desc: "Open a new terminal tab" },
+          {
+            name: "yuki",
+            desc: "Open a new terminal tab to chat with Yuki, Alex's assistant",
+          },
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
@@ -1225,6 +1246,7 @@
         // =========================================================================
         let tabCounter = 1;
         let paneCounter = 1;
+        let chatMessageCounter = 1;
         let scanlinesEnabled = true;
         let selectedProject = "wowo-cs";
         let selectedTreeFile = null;
@@ -1312,6 +1334,73 @@
           return { ok: true, tab };
         }
 
+        const YUKI_GREETING =
+          "Hi! I'm Yuki, Alex's personal assistant. Welcome to his little corner of the internet! Curious about Alex? Go ahead, ask me anything. I'll do my best to help!";
+
+        function createChatMessage(role, content, extra = {}) {
+          return {
+            id: "chat-msg-" + chatMessageCounter++,
+            role,
+            content,
+            ...extra,
+          };
+        }
+
+        function createChatWelcomeMessages(sessionId) {
+          const messages = [
+            createChatMessage(
+              "system",
+              sessionId
+                ? `Yuki // Alex’s assistant · session resumed (${sessionId.slice(0, 8)}…). Type a message and press Enter.`
+                : "Yuki // Alex assistant · new session. Type a message and press Enter.",
+              { welcome: true },
+            ),
+          ];
+          // Only greet when there is no session yet; an existing session already
+          // has Yuki's first reply in its persisted conversation history.
+          if (!sessionId) {
+            messages.push(createChatMessage("bot", YUKI_GREETING));
+          }
+          return messages;
+        }
+
+        function openChatTab() {
+          const chatApi = window.PortfolioChatbot;
+          const sessionId = chatApi ? chatApi.getSessionId() : null;
+          const tab = createTab("yuki: assistant");
+          tab.kind = "chat";
+          tab.sessionId = sessionId;
+          tab.busy = false;
+          tab.abortController = null;
+          tab.chatInput = "";
+          tab.messages = createChatWelcomeMessages(sessionId);
+
+          // Restore the previous conversation from the API when a session exists.
+          if (
+            sessionId &&
+            chatApi &&
+            typeof chatApi.loadSession === "function"
+          ) {
+            chatApi.loadSession().then((result) => {
+              if (!state.tabs.some((t) => t.id === tab.id)) return;
+              tab.sessionId = result.sessionId;
+              if (result.messages.length > 0) {
+                tab.messages = [
+                  ...createChatWelcomeMessages(result.sessionId),
+                  ...result.messages.map((m) =>
+                    createChatMessage(m.role, m.content),
+                  ),
+                ];
+              } else {
+                tab.messages = createChatWelcomeMessages(result.sessionId);
+              }
+              renderAll();
+            });
+          }
+
+          return tab;
+        }
+
         function getActiveTab() {
           return (
             state.tabs.find((t) => t.id === state.activeTabId) || state.tabs[0]
@@ -1369,7 +1458,7 @@
                   ╚═╝     ╚══════╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ </pre>`;
 
           const welcome = `<div class="boot-line flex flex-col gap-1 mt-1" style="animation-delay: 180ms;">
-          <div class="text-on-surface">Welcome to <span class="text-primary font-semibold">alex_tamax@portfolio</span> <span class="text-on-surface-muted italic">(Type <span class="text-primary">help</span> for assistance)</span></div>
+          <div class="text-on-surface">Welcome to <span class="text-primary font-semibold">alex_tamax@portfolio</span> <span class="text-on-surface-muted italic">(Type <span class="text-primary">help</span> for assistant)</span></div>
           <div class="text-on-surface-muted text-label-md">Full Stack Engineer crafting high-throughput APIs, developer tools, and cyberpunk-grade interfaces.</div>
           <div class="flex flex-wrap items-center gap-2 mt-1 text-label-md">
             <span class="text-on-surface-muted">Quick run:</span>
@@ -1715,8 +1804,8 @@
                               : canonicalId === "one-way-maze"
                                 ? "Click free snake-arrows (body is fine). Red ones trigger chaos. 3 lives."
                                 : canonicalId === "alex-adventure"
-                                ? "The exit is a lie. WASD/arrows + space. ESC pauses."
-                                : "Use keyboard to play.";
+                                  ? "The exit is a lie. WASD/arrows + space. ESC pauses."
+                                  : "Use keyboard to play.";
                   out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">${escapeHtml(label)}</span> in a new tab… ${hint}</div>`;
                 }
                 break;
@@ -1873,6 +1962,12 @@
               createTab();
               renderAll();
               return;
+
+            case "yuki": {
+              openChatTab();
+              out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">Yuki</span>, Alex's assistant, in a new terminal tab…</div>`;
+              break;
+            }
 
             default: {
               // Unknown command with Levenshtein suggestion
@@ -2295,8 +2390,8 @@
                       : gameName === "one-way-maze"
                         ? "click a free path · tails block · red = chaos"
                         : gameName === "alex-adventure"
-                        ? "arrow/WASD · space jump · R restart · ESC pause"
-                        : "keyboard controls active";
+                          ? "arrow/WASD · space jump · R restart · ESC pause"
+                          : "keyboard controls active";
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-game-root="${escapeHtml(gameName)}" tabindex="0" style="outline:none;">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -2313,6 +2408,232 @@
               ${content}
             </div>
           </div>`;
+        }
+
+        // --- Yuki Assistant Tab ---
+        function formatChatText(text) {
+          // Escape first, then add safe inline terminal-style emphasis.
+          return escapeHtml(text)
+            .replace(/`([^`]+)`/g, '<span class="text-primary">`$1`</span>')
+            .replace(
+              /\*([^*]+)\*/g,
+              '<span class="text-on-surface font-semibold">*$1*</span>',
+            );
+        }
+
+        function renderChatMessages(tab) {
+          const rows = tab.messages.map((msg) => {
+            if (msg.role === "system") {
+              return `<div class="py-1 text-label-md text-on-surface-muted border-b border-outline/60 pb-2">
+                <div class="text-accent font-semibold">YUKI // ALEX'S ASSISTANT</div>
+                <div class="mt-0.5">${escapeHtml(msg.content)}</div>
+                ${
+                  msg.welcome
+                    ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">
+                        <span class="text-on-surface-muted text-label-sm">Try:</span>
+                        <button type="button" data-chat-prompt="Tell me about Alex" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-accent/40 text-accent text-label-sm hover:bg-accent/10 transition-colors">About Alex</button>
+                        <button type="button" data-chat-prompt="What projects have been created?" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-primary/40 text-primary text-label-sm hover:bg-primary/10 transition-colors">See projects</button>
+                        <button type="button" data-chat-prompt="What skills have you mastered?" class="px-1.5 py-0.5 rounded-xs bg-surface-dim border border-secondary/40 text-secondary text-label-sm hover:bg-secondary/10 transition-colors">Skill &amp; stack</button>
+                      </div>`
+                    : ""
+                }
+              </div>`;
+            }
+
+            if (msg.role === "user") {
+              return `<div class="flex flex-col gap-0.5">
+                <div class="text-label-sm text-on-surface-muted"><span class="text-primary">You</span> <span class="text-success">❯</span></div>
+                <div class="text-body-md text-on-surface whitespace-pre-wrap break-words pl-2 border-l-2 border-primary/50 bg-sky-600/20">${escapeHtml(msg.content)}</div>
+              </div>`;
+            }
+
+            if (msg.role === "error") {
+              return `<div class="text-label-md text-error whitespace-pre-wrap break-words">✕ ${escapeHtml(msg.content)}</div>`;
+            }
+
+            return `<div class="flex flex-col gap-0.5" data-chat-msg-id="${msg.id}">
+              <div class="text-label-sm text-accent"><span class="text-accent">yuki</span> <span class="text-on-surface-muted">· alex's assistant</span>${msg.streaming ? ' <span class="animate-pulse">●</span>' : ""}</div>
+              <div class="chat-body text-body-md text-on-surface whitespace-pre-wrap break-words pl-2 border-l-2 border-accent/50">${
+                msg.content
+                  ? formatChatText(msg.content)
+                  : msg.streaming
+                    ? '<span class="text-on-surface-muted animate-pulse">typing…</span>'
+                    : '<span class="text-on-surface-muted">(no replies)</span>'
+              }</div>
+            </div>`;
+          });
+
+          if (tab.busy && !tab.messages.some((m) => m.streaming)) {
+            rows.push(
+              `<div class="text-label-sm text-accent animate-pulse">● Yuki is typing…</div>`,
+            );
+          }
+          return rows.join("");
+        }
+
+        function getChatRoot(tab) {
+          return document.querySelector(`[data-chat-tab-id="${tab.id}"]`);
+        }
+
+        function renderChatLog(tab) {
+          const root = getChatRoot(tab);
+          if (!root) return;
+          const log = root.querySelector("[data-chat-log]");
+          const sessionEl = root.querySelector("[data-chat-session]");
+          if (sessionEl) {
+            sessionEl.textContent = tab.sessionId
+              ? `session: ${tab.sessionId.slice(0, 8)}…`
+              : "session: new";
+          }
+          if (log) {
+            log.innerHTML = renderChatMessages(tab);
+            log.scrollTop = log.scrollHeight;
+          }
+        }
+
+        function updateChatSendState(tab, busy) {
+          const root = getChatRoot(tab);
+          if (!root) return;
+          const input = root.querySelector("input[data-chat-input]");
+          const sendBtn = root.querySelector('[data-chat-action="send"]');
+          if (input) {
+            input.disabled = busy;
+            input.placeholder = busy
+              ? "Yuki is replying…"
+              : "Write a message to Yuki…";
+            if (!busy) input.focus();
+          }
+          if (sendBtn) sendBtn.disabled = busy;
+        }
+
+        function renderChatTab(tab) {
+          return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-chat-root="yuki" data-chat-tab-id="${tab.id}">
+            <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
+              <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
+                <span class="w-2 h-2 rounded-full bg-error/70"></span>
+                <span class="w-2 h-2 rounded-full bg-warning/70"></span>
+                <span class="w-2 h-2 rounded-full bg-success/70"></span>
+              </span>
+              <span class="material-symbols-outlined text-[14px] text-accent shrink-0" aria-hidden="true">smart_toy</span>
+              <span class="font-label text-label-sm text-accent font-semibold shrink-0">yuki</span>
+              <span class="text-outline shrink-0">·</span>
+              <span class="text-on-surface-muted text-label-sm truncate hidden sm:inline">alex's assistant</span>
+              <span data-chat-session class="ml-auto shrink-0 text-label-sm text-on-surface-muted tabular-nums">${
+                tab.sessionId
+                  ? `session: ${tab.sessionId.slice(0, 8)}…`
+                  : "session: new"
+              }</span>
+              <button type="button" data-chat-action="new-session" title="Start new session" aria-label="Start new Yuki session" class="inline-flex items-center justify-center w-6 h-6 rounded-xs bg-surface text-on-surface-muted border border-outline hover:text-accent hover:border-accent/50 transition-colors">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">restart_alt</span>
+              </button>
+            </div>
+            <div data-chat-log class="pane-scroll flex-1 min-h-0 overflow-y-auto term-scroll p-gutter-md flex flex-col gap-3 select-text">${renderChatMessages(tab)}</div>
+            <div class="px-gutter-md py-gutter-xs bg-surface-container border-t border-outline shrink-0">
+              <div class="flex items-center gap-2 text-body-md my-2">
+                <span class="text-accent font-semibold shrink-0">yuki ❯</span>
+                <input
+                  type="text"
+                  data-chat-input="${tab.id}"
+                  value="${escapeHtml(tab.chatInput || "")}"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  ${tab.busy ? "disabled" : ""}
+                  placeholder="${tab.busy ? "Yuki is replying…" : "Write a message to Yuki…"}"
+                  aria-label="Message to Yuki"
+                  class="flex-1 min-w-0 bg-transparent border-0 p-0 m-0 text-on-surface font-body text-body-md leading-5 focus:ring-0 focus:outline-none caret-accent placeholder:text-on-surface-muted/60 disabled:opacity-60"
+                />
+                <button type="button" data-chat-action="send" ${tab.busy ? "disabled" : ""} class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-accent/15 text-accent border border-accent/40 text-label-sm hover:bg-accent/25 disabled:opacity-50 transition-colors shrink-0">
+                  <span class="material-symbols-outlined text-[13px]" aria-hidden="true">send</span>
+                  <span class="hidden sm:inline">send</span>
+                </button>
+              </div>
+              <div class="text-label-sm text-on-surface-muted mt-1 border-t border-slate-800 py-2">Press Enter to send · session automatically saved in this browser</div>
+            </div>
+          </div>`;
+        }
+
+        async function sendChatMessage(tab, content) {
+          const chatApi = window.PortfolioChatbot;
+          const trimmed = String(content || "").trim();
+          if (tab.busy || !trimmed) return;
+          if (!chatApi) {
+            tab.messages.push(
+              createChatMessage("error", "The chatbot engine is not loaded."),
+            );
+            renderChatLog(tab);
+            return;
+          }
+
+          tab.busy = true;
+          tab.messages.push(createChatMessage("user", trimmed));
+          const botMsg = createChatMessage("bot", "", { streaming: true });
+          tab.messages.push(botMsg);
+          tab.abortController = new AbortController();
+          renderChatLog(tab);
+          updateChatSendState(tab, true);
+
+          try {
+            const result = await chatApi.sendMessage(trimmed, {
+              signal: tab.abortController.signal,
+              onChunk: (chunk) => {
+                if (!state.tabs.some((t) => t.id === tab.id)) return;
+                botMsg.content += chunk;
+                const root = getChatRoot(tab);
+                const body =
+                  root &&
+                  root.querySelector(
+                    `[data-chat-msg-id="${botMsg.id}"] .chat-body`,
+                  );
+                if (body) {
+                  body.innerHTML = formatChatText(botMsg.content);
+                  const log = root.querySelector("[data-chat-log]");
+                  if (log) log.scrollTop = log.scrollHeight;
+                }
+              },
+            });
+            botMsg.streaming = false;
+            tab.sessionId = result.sessionId;
+            if (!botMsg.content)
+              botMsg.content = "(Yuki did not send a reply.)";
+          } catch (err) {
+            botMsg.streaming = false;
+            if (err && err.name === "AbortError") {
+              if (!botMsg.content) {
+                tab.messages = tab.messages.filter((m) => m.id !== botMsg.id);
+              }
+            } else if (!botMsg.content) {
+              tab.messages[tab.messages.length - 1] = createChatMessage(
+                "error",
+                `Failed to connect to Yuki.`,
+              );
+            } else {
+              tab.messages.push(
+                createChatMessage(
+                  "error",
+                  `Connection lost: ${err && err.message ? err.message : "unknown error"}`,
+                ),
+              );
+            }
+          } finally {
+            tab.busy = false;
+            tab.abortController = null;
+            if (state.tabs.some((t) => t.id === tab.id)) {
+              renderChatLog(tab);
+              updateChatSendState(tab, false);
+            }
+          }
+        }
+
+        function startNewChatSession(tab) {
+          const chatApi = window.PortfolioChatbot;
+          if (chatApi) chatApi.clearSessionId();
+          if (tab.abortController) tab.abortController.abort();
+          tab.sessionId = null;
+          tab.busy = false;
+          tab.messages = createChatWelcomeMessages(null);
+          renderChatLog(tab);
+          updateChatSendState(tab, false);
         }
 
         function renderPanes() {
@@ -2345,6 +2666,18 @@
                 }, 30);
               }
             }
+            return;
+          }
+          if (tab.kind === "chat") {
+            container.className = "flex-1 min-h-0 flex";
+            container.innerHTML = renderChatTab(tab);
+            const input = container.querySelector("input[data-chat-input]");
+            if (input) {
+              input.focus();
+              input.setSelectionRange(input.value.length, input.value.length);
+            }
+            const log = container.querySelector("[data-chat-log]");
+            if (log) log.scrollTop = log.scrollHeight;
             return;
           }
           container.className = "flex-1 min-h-0 flex gap-gutter-xs";
@@ -2801,6 +3134,12 @@
               `~/games/${tab.gameId || "unknown"}`;
             return;
           }
+          if (tab.kind === "chat") {
+            document.getElementById("status-pane").textContent = "yuki";
+            document.getElementById("status-cwd").textContent =
+              "~/assistant/yuki";
+            return;
+          }
           const pane = getActivePane();
           const paneIdx = tab.panes.findIndex((p) => p.id === pane.id) + 1;
           document.getElementById("status-pane").textContent =
@@ -3053,6 +3392,7 @@
           if (
             tab.kind === "preview" ||
             tab.kind === "game" ||
+            tab.kind === "chat" ||
             tab.panes.length >= 3
           )
             return;
@@ -3114,6 +3454,13 @@
           ) {
             window.PortfolioGames.disposeTab(closingTab);
           }
+          if (
+            closingTab &&
+            closingTab.kind === "chat" &&
+            closingTab.abortController
+          ) {
+            closingTab.abortController.abort();
+          }
           state.tabs = state.tabs.filter((t) => t.id !== tabId);
           if (state.activeTabId === tabId) {
             state.activeTabId = state.tabs[Math.max(0, idx - 1)].id;
@@ -3155,6 +3502,13 @@
             return;
           }
 
+          const chatInputEl = e.target.closest("input[data-chat-input]");
+          if (chatInputEl) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "chat") tab.chatInput = chatInputEl.value;
+            return;
+          }
+
           const inputEl = e.target.closest("input[data-pane-input]");
           if (!inputEl) return;
           const pane = getActivePane();
@@ -3174,6 +3528,22 @@
         });
 
         panesContainer.addEventListener("keydown", (e) => {
+          const chatInputEl = e.target.closest("input[data-chat-input]");
+          if (chatInputEl) {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              const text = chatInputEl.value.trim();
+              if (!text) return;
+              chatInputEl.value = "";
+              const tab = getActiveTab();
+              if (tab && tab.kind === "chat") {
+                tab.chatInput = "";
+                sendChatMessage(tab, text);
+              }
+            }
+            return;
+          }
+
           const inputEl = e.target.closest("input[data-pane-input]");
           if (!inputEl) return;
           const tab = getActiveTab();
@@ -3325,8 +3695,24 @@
           if (hitoriCell) {
             e.preventDefault();
             const tab = getActiveTab();
-            if (tab && tab.kind === "game" && tab.gameId === "hitori" && window.PortfolioGames && typeof window.PortfolioGames.handleAction === "function") {
-              window.PortfolioGames.handleAction(tab, "toggle-cell", { render: () => { renderPanes(); updateStatusBar(); } }, { i: Number(hitoriCell.dataset.i), mode: "shade" });
+            if (
+              tab &&
+              tab.kind === "game" &&
+              tab.gameId === "hitori" &&
+              window.PortfolioGames &&
+              typeof window.PortfolioGames.handleAction === "function"
+            ) {
+              window.PortfolioGames.handleAction(
+                tab,
+                "toggle-cell",
+                {
+                  render: () => {
+                    renderPanes();
+                    updateStatusBar();
+                  },
+                },
+                { i: Number(hitoriCell.dataset.i), mode: "shade" },
+              );
             }
             return;
           }
@@ -3390,6 +3776,48 @@
         });
 
         panesContainer.addEventListener("click", (e) => {
+          const chatAction = e.target.closest("[data-chat-action]");
+          if (chatAction) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "chat") {
+              if (chatAction.dataset.chatAction === "new-session") {
+                startNewChatSession(tab);
+              } else if (chatAction.dataset.chatAction === "send") {
+                const root = getChatRoot(tab);
+                const input =
+                  root && root.querySelector("input[data-chat-input]");
+                if (input) sendChatMessage(tab, input.value);
+              }
+            }
+            return;
+          }
+
+          const chatPrompt = e.target.closest("[data-chat-prompt]");
+          if (chatPrompt) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "chat") {
+              const root = getChatRoot(tab);
+              const input =
+                root && root.querySelector("input[data-chat-input]");
+              if (input) {
+                input.value = "";
+                tab.chatInput = "";
+              }
+              sendChatMessage(tab, chatPrompt.dataset.chatPrompt);
+            }
+            return;
+          }
+
+          const chatRoot = e.target.closest("[data-chat-root]");
+          if (chatRoot) {
+            const tab = getActiveTab();
+            if (tab && tab.kind === "chat" && !tab.busy) {
+              const input = chatRoot.querySelector("input[data-chat-input]");
+              if (input && document.activeElement !== input) input.focus();
+            }
+            return;
+          }
+
           const mineCell = e.target.closest("[data-mine-cell]");
           if (mineCell) {
             const tab = getActiveTab();
@@ -3462,7 +3890,10 @@
                     updateStatusBar();
                   },
                 },
-                { r: Number(mazeCell.dataset.r), c: Number(mazeCell.dataset.c) },
+                {
+                  r: Number(mazeCell.dataset.r),
+                  c: Number(mazeCell.dataset.c),
+                },
               );
             }
             return;
@@ -3605,8 +4036,9 @@
 
         // Explorer tree interactions
         function runExplorerCommand(command) {
-          if (getActiveTab().kind === "preview") {
-            const terminalTab = state.tabs.find((t) => t.kind !== "preview");
+          const active = getActiveTab();
+          if (active && active.kind) {
+            const terminalTab = state.tabs.find((t) => !t.kind);
             if (terminalTab) state.activeTabId = terminalTab.id;
             else createTab();
           }
@@ -3644,6 +4076,10 @@
         // Top bar buttons
         document.getElementById("btn-new-tab").addEventListener("click", () => {
           createTab();
+          renderAll();
+        });
+        document.getElementById("btn-yuki").addEventListener("click", () => {
+          openChatTab();
           renderAll();
         });
         document
