@@ -112,6 +112,10 @@
             name: "yuki",
             desc: "Open a new terminal tab to chat with Yuki, Alex's assistant",
           },
+          {
+            name: "meet yuki",
+            desc: "Open Yuki's live stream view (character + chat bubbles)",
+          },
           { name: "games", desc: "List playable games in the terminal" },
           {
             name: "games play",
@@ -322,6 +326,8 @@
           tab.busy = false;
           tab.abortController = null;
           tab.chatInput = "";
+          tab.viewMode = "text";
+          tab.liveStartedAt = Date.now();
           tab.messages = createChatWelcomeMessages(sessionId);
 
           // Restore the previous conversation from the API when a session exists.
@@ -348,6 +354,15 @@
           }
 
           return tab;
+        }
+
+        function openYukiLiveView() {
+          let chatTab = state.tabs.find((t) => t.kind === "chat");
+          if (!chatTab) chatTab = openChatTab();
+          state.activeTabId = chatTab.id;
+          chatTab.viewMode = "live";
+          if (!chatTab.liveStartedAt) chatTab.liveStartedAt = Date.now();
+          return chatTab;
         }
 
         function getActiveTab() {
@@ -918,6 +933,16 @@
               break;
             }
 
+            case "meet": {
+              if (arg1 === "yuki") {
+                openYukiLiveView();
+                out = `<div class="text-success text-label-md">Opening <span class="text-on-surface font-semibold">Yuki</span> live stream…</div>`;
+              } else {
+                out = `<div class="text-error">zsh: usage: <span class="text-primary">meet yuki</span></div>`;
+              }
+              break;
+            }
+
             default: {
               // Unknown command with Levenshtein suggestion
               let best = null;
@@ -1435,7 +1460,10 @@
               : "session: new";
           }
           if (log) {
-            log.innerHTML = renderChatMessages(tab);
+            log.innerHTML =
+              tab.viewMode === "live"
+                ? renderLiveBubbles(tab)
+                : renderChatMessages(tab);
             log.scrollTop = log.scrollHeight;
           }
         }
@@ -1455,7 +1483,103 @@
           if (sendBtn) sendBtn.disabled = busy;
         }
 
+        function renderLiveBubbles(tab) {
+          const rows = tab.messages.map((msg) => {
+            if (msg.role === "system") {
+              return `<div class="text-center text-label-sm text-on-surface-muted py-1 border-b border-outline/60 mb-1">${escapeHtml(msg.content)}</div>`;
+            }
+            if (msg.role === "user") {
+              return `<div class="flex flex-col items-end gap-0.5" data-chat-msg-id="${msg.id}">
+                <div class="text-label-sm text-on-surface-muted pr-1">You</div>
+                <div class="max-w-[88%] px-2.5 py-1.5 rounded-sm bg-primary/15 border border-primary/40 text-body-md text-on-surface whitespace-pre-wrap break-words">${escapeHtml(msg.content)}</div>
+              </div>`;
+            }
+            if (msg.role === "error") {
+              return `<div class="text-center text-label-sm text-error">✕ ${escapeHtml(msg.content)}</div>`;
+            }
+            return `<div class="flex flex-col items-start gap-0.5" data-chat-msg-id="${msg.id}">
+              <div class="text-label-sm text-accent pl-1">yuki <span class="text-on-surface-muted">· live</span>${msg.streaming ? ' <span class="animate-pulse">●</span>' : ""}</div>
+              <div class="chat-body max-w-[92%] px-2.5 py-1.5 rounded-sm bg-accent/15 border border-accent/40 text-body-md text-on-surface whitespace-pre-wrap break-words">${
+                msg.content
+                  ? formatChatText(msg.content)
+                  : msg.streaming
+                    ? '<span class="text-on-surface-muted animate-pulse">typing…</span>'
+                    : '<span class="text-on-surface-muted">(no replies)</span>'
+              }</div>
+            </div>`;
+          });
+          if (tab.busy && !tab.messages.some((m) => m.streaming)) {
+            rows.push(
+              `<div class="text-center text-label-sm text-accent animate-pulse">● Yuki is typing…</div>`,
+            );
+          }
+          return rows.join("");
+        }
+
+        function renderYukiLiveTab(tab) {
+          const viewers = 96 + ((tab.num * 17) % 40);
+          return `<div class="flex-1 min-w-0 min-h-0 flex flex-col sm:flex-row bg-surface border border-outline rounded-sm overflow-hidden" data-chat-root="yuki" data-chat-tab-id="${tab.id}">
+            <div class="relative flex-1 min-w-0 h-64 sm:h-auto shrink overflow-hidden bg-surface-dim">
+              <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 32%, rgba(236,72,153,0.18), transparent 58%), radial-gradient(circle at 50% 100%, rgba(0,229,255,0.12), transparent 62%);"></div>
+              <div class="absolute top-2 inset-x-2 z-20 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs bg-error text-on-error font-label text-label-sm font-semibold shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse" aria-hidden="true"></span>LIVE</span>
+                  <span class="font-label text-label-sm text-on-surface truncate">yuki // alex's assistant</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="inline-flex items-center gap-1 text-label-sm text-on-surface-muted tabular-nums">● ${viewers} watching</span>
+                  <button type="button" data-chat-action="toggle-mode" title="Back to terminal text chat" aria-label="Back to terminal text chat" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs bg-surface/90 text-on-surface-muted border border-outline hover:text-primary hover:border-primary/50 transition-colors text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">terminal</span>
+                    <span class="hidden lg:inline">text mode</span>
+                  </button>
+                </div>
+              </div>
+              <div data-live2d-mount class="absolute inset-x-0 bottom-0 top-6 flex items-end justify-center overflow-hidden">
+                <div data-live2d-status class="text-label-sm text-on-surface-muted animate-pulse text-center px-2 mb-8">Memuat Yuki…</div>
+              </div>
+              <div class="absolute bottom-0 inset-x-0 z-20 px-gutter-sm py-1 bg-gradient-to-t from-surface-dim via-surface-dim/80 to-transparent flex items-center justify-between gap-2 text-label-sm pointer-events-none">
+                <span class="text-on-surface-muted truncate min-w-0">● <span class="text-accent">yuki is live</span> · <span data-live-timer class="tabular-nums">00:00:00</span></span>
+                <span class="hidden xl:inline text-on-surface-muted truncate shrink-0">Hiyori Momose · <a href="https://www.live2d.com/en/download/sample-data/" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline pointer-events-auto">Kani Biimu / Live2D</a></span>
+              </div>
+            </div>
+            <div class="w-full sm:w-80 md:w-96 h-64 sm:h-auto shrink-0 flex flex-col border-t sm:border-t-0 sm:border-l border-outline bg-surface-container">
+              <div class="flex items-center justify-between px-gutter-md py-gutter-xs bg-surface border-b border-outline shrink-0">
+                <span class="font-label text-label-sm text-primary font-semibold">stream chat</span>
+                <span data-chat-session class="text-label-sm text-on-surface-muted tabular-nums">${
+                  tab.sessionId
+                    ? `session: ${tab.sessionId.slice(0, 8)}…`
+                    : "session: new"
+                }</span>
+              </div>
+              <div data-chat-log class="pane-scroll flex-1 min-h-0 overflow-y-auto term-scroll p-gutter-md flex flex-col gap-2 select-text">${renderLiveBubbles(tab)}</div>
+              <div class="px-gutter-md py-gutter-xs bg-surface border-t border-outline shrink-0">
+                <div class="flex items-center gap-2 text-body-md my-1.5">
+                  <span class="text-accent font-semibold shrink-0">chat ❯</span>
+                  <input
+                    type="text"
+                    data-chat-input="${tab.id}"
+                    value="${escapeHtml(tab.chatInput || "")}"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    ${tab.busy ? "disabled" : ""}
+                    placeholder="${tab.busy ? "Yuki is replying…" : "Send a message to Yuki…"}"
+                    aria-label="Message to Yuki"
+                    class="flex-1 min-w-0 bg-transparent border-0 p-0 m-0 text-on-surface font-body text-body-md leading-5 focus:ring-0 focus:outline-none caret-accent placeholder:text-on-surface-muted/60 disabled:opacity-60"
+                  />
+                  <button type="button" data-chat-action="send" ${tab.busy ? "disabled" : ""} class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-accent/15 text-accent border border-accent/40 text-label-sm hover:bg-accent/25 disabled:opacity-50 transition-colors shrink-0">
+                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">send</span>
+                    <span class="hidden sm:inline">send</span>
+                  </button>
+                </div>
+                <div class="text-label-sm text-on-surface-muted border-t border-outline/70 pt-1">Press Enter to chat · session automatically saved in this browser</div>
+              </div>
+            </div>
+          </div>`;
+        }
+
         function renderChatTab(tab) {
+          if (tab.viewMode === "live") return renderYukiLiveTab(tab);
           return `<div class="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border border-outline rounded-sm overflow-hidden" data-chat-root="yuki" data-chat-tab-id="${tab.id}">
             <div class="flex items-center gap-2 px-gutter-md py-gutter-xs bg-surface-container border-b border-outline shrink-0 min-w-0">
               <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
@@ -1472,7 +1596,11 @@
                   ? `session: ${tab.sessionId.slice(0, 8)}…`
                   : "session: new"
               }</span>
-              <button type="button" data-chat-action="new-session" title="Start new session" aria-label="Start new Yuki session" class="inline-flex items-center justify-center w-6 h-6 rounded-xs bg-surface text-on-surface-muted border border-outline hover:text-accent hover:border-accent/50 transition-colors">
+              <button type="button" data-chat-action="meet-live" title="Meet Yuki live" aria-label="Meet Yuki live" class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded-xs bg-error/10 text-error border border-error/40 text-label-sm hover:bg-error/20 hover:border-error/60 transition-colors shrink-0">
+                <span class="material-symbols-outlined text-[13px]" aria-hidden="true">live_tv</span>
+                <span class="hidden sm:inline">meet yuki</span>
+              </button>
+              <button type="button" data-chat-action="new-session" title="Start new session" aria-label="Start new Yuki session" class="inline-flex items-center justify-center w-6 h-6 rounded-xs bg-surface text-on-surface-muted border border-outline hover:text-accent hover:border-accent/50 transition-colors shrink-0">
                 <span class="material-symbols-outlined text-[14px]" aria-hidden="true">restart_alt</span>
               </button>
             </div>
@@ -1502,6 +1630,46 @@
           </div>`;
         }
 
+        function syncYukiAvatar(tab, container) {
+          const live2d = window.PortfolioYukiLive2D;
+          if (!live2d) return;
+          const stage = container.querySelector("[data-live2d-mount]");
+          if (tab.viewMode !== "live" || !stage) {
+            if (live2d.isMounted()) live2d.unmount();
+            return;
+          }
+          const hasCanvas = Boolean(stage.querySelector("canvas"));
+          if (live2d.isMounted() && live2d.isMountedFor(tab.id) && hasCanvas)
+            return;
+          // Clears both a stale canvas and any in-flight mount on a detached node.
+          live2d.unmount();
+          const statusEl = stage.querySelector("[data-live2d-status]");
+          if (statusEl) statusEl.textContent = "Memuat Yuki…";
+          const options =
+            tab.viewMode === "live"
+              ? {
+                  width: 360,
+                  height: 480,
+                  scale: 1.9,
+                  viewOffsetY: -0.45,
+                  objectPosition: "center bottom",
+                }
+              : { width: 300, height: 400, scale: 1.15 };
+          live2d
+            .mount(stage, tab.id, options)
+            .then((ok) => {
+              if (!state.tabs.some((t) => t.id === tab.id)) return;
+              const status = document.querySelector(
+                `[data-chat-tab-id="${tab.id}"] [data-live2d-status]`,
+              );
+              if (status) {
+                status.textContent = ok ? "" : "Avatar tidak tersedia (WebGL)";
+                status.classList.toggle("hidden", ok);
+              }
+              if (ok && tab.messages.length <= 2) live2d.react("greeting");
+            });
+        }
+
         async function sendChatMessage(tab, content) {
           const chatApi = window.PortfolioChatbot;
           const trimmed = String(content || "").trim();
@@ -1522,11 +1690,24 @@
           renderChatLog(tab);
           updateChatSendState(tab, true);
 
+          const live2d = window.PortfolioYukiLive2D;
+          let replyStarted = false;
+          let failed = false;
+          if (live2d) live2d.react("user-message");
+
           try {
             const result = await chatApi.sendMessage(trimmed, {
               signal: tab.abortController.signal,
               onChunk: (chunk) => {
                 if (!state.tabs.some((t) => t.id === tab.id)) return;
+                if (live2d) {
+                  if (!replyStarted) {
+                    replyStarted = true;
+                    live2d.react("reply-start");
+                  } else {
+                    live2d.react("chunk");
+                  }
+                }
                 botMsg.content += chunk;
                 const root = getChatRoot(tab);
                 const body =
@@ -1547,6 +1728,9 @@
               botMsg.content = "(Yuki did not send a reply.)";
           } catch (err) {
             botMsg.streaming = false;
+            if (err && err.name !== "AbortError") {
+              failed = true;
+            }
             if (err && err.name === "AbortError") {
               if (!botMsg.content) {
                 tab.messages = tab.messages.filter((m) => m.id !== botMsg.id);
@@ -1567,6 +1751,7 @@
           } finally {
             tab.busy = false;
             tab.abortController = null;
+            if (live2d) live2d.react(failed ? "error" : "reply-end");
             if (state.tabs.some((t) => t.id === tab.id)) {
               renderChatLog(tab);
               updateChatSendState(tab, false);
@@ -1583,11 +1768,18 @@
           tab.messages = createChatWelcomeMessages(null);
           renderChatLog(tab);
           updateChatSendState(tab, false);
+          if (window.PortfolioYukiLive2D) {
+            window.PortfolioYukiLive2D.react("greeting");
+          }
         }
 
         function renderPanes() {
           const tab = getActiveTab();
           const container = document.getElementById("terminal-panes-container");
+          const live2d = window.PortfolioYukiLive2D;
+          if (live2d && live2d.isMounted() && !live2d.isMountedFor(tab.id)) {
+            live2d.unmount();
+          }
           if (tab.kind === "preview") {
             container.className = "flex-1 min-h-0 flex";
             container.innerHTML = renderPreviewTab(tab);
@@ -1627,6 +1819,7 @@
             }
             const log = container.querySelector("[data-chat-log]");
             if (log) log.scrollTop = log.scrollHeight;
+            syncYukiAvatar(tab, container);
             return;
           }
           container.className = "flex-1 min-h-0 flex gap-gutter-xs";
@@ -2403,12 +2596,14 @@
           ) {
             window.PortfolioGames.disposeTab(closingTab);
           }
-          if (
-            closingTab &&
-            closingTab.kind === "chat" &&
-            closingTab.abortController
-          ) {
-            closingTab.abortController.abort();
+          if (closingTab && closingTab.kind === "chat") {
+            if (closingTab.abortController) closingTab.abortController.abort();
+            if (
+              window.PortfolioYukiLive2D &&
+              window.PortfolioYukiLive2D.isMountedFor(closingTab.id)
+            ) {
+              window.PortfolioYukiLive2D.unmount();
+            }
           }
           state.tabs = state.tabs.filter((t) => t.id !== tabId);
           if (state.activeTabId === tabId) {
@@ -2736,6 +2931,14 @@
                 const input =
                   root && root.querySelector("input[data-chat-input]");
                 if (input) sendChatMessage(tab, input.value);
+              } else if (chatAction.dataset.chatAction === "toggle-mode") {
+                tab.viewMode = tab.viewMode === "live" ? "text" : "live";
+                if (tab.viewMode === "live") tab.liveStartedAt = Date.now();
+                renderPanes();
+              } else if (chatAction.dataset.chatAction === "meet-live") {
+                tab.viewMode = "live";
+                if (!tab.liveStartedAt) tab.liveStartedAt = Date.now();
+                renderPanes();
               }
             }
             return;
@@ -3031,6 +3234,7 @@
           openChatTab();
           renderAll();
         });
+
         document
           .getElementById("btn-split-v")
           .addEventListener("click", () => splitActivePane("vertical"));
@@ -3201,6 +3405,18 @@
           const pad = (n) => String(n).padStart(2, "0");
           document.getElementById("top-clock").textContent =
             `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+          const liveTimer = document.querySelector("[data-live-timer]");
+          if (liveTimer) {
+            const chatTab = state.tabs.find(
+              (t) => t.kind === "chat" && t.viewMode === "live",
+            );
+            const secs = chatTab
+              ? Math.floor((Date.now() - (chatTab.liveStartedAt || Date.now())) / 1000)
+              : 0;
+            liveTimer.textContent = `${pad(Math.floor(secs / 3600))}:${pad(
+              Math.floor((secs % 3600) / 60),
+            )}:${pad(secs % 60)}`;
+          }
         }
 
         // Boot

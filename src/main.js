@@ -5,5 +5,6 @@ import "./engines/alex-adventure-levels.js";
 import "./engines/alex-adventure.js";
 import "./engines/one-way-maze.js";
 import "./engines/chatbot.js";
+import "./engines/live2d-yuki.js";
 import "./game.js";
 import "./app.js";
