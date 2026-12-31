@@ -325,6 +325,7 @@
           tab.sessionId = sessionId;
           tab.busy = false;
           tab.abortController = null;
+          tab.revealCancel = null;
           tab.chatInput = "";
           tab.viewMode = "text";
           tab.liveStartedAt = Date.now();
@@ -1693,40 +1694,102 @@
           const live2d = window.PortfolioYukiLive2D;
           let replyStarted = false;
           let failed = false;
+          let fullReply = "";
+          let shown = 0;
+          let budget = 0;
+          let charsPerTick = 1;
+          let streamDone = false;
+          let revealTimer = null;
+          let finalized = false;
           if (live2d) live2d.react("user-message");
+
+          function paintReveal() {
+            botMsg.content = fullReply.slice(0, shown);
+            const root = getChatRoot(tab);
+            const body =
+              root &&
+              root.querySelector(
+                `[data-chat-msg-id="${botMsg.id}"] .chat-body`,
+              );
+            if (body) {
+              body.innerHTML = botMsg.content
+                ? formatChatText(botMsg.content)
+                : '<span class="text-on-surface-muted animate-pulse">typing…</span>';
+              const log = root.querySelector("[data-chat-log]");
+              if (log) log.scrollTop = log.scrollHeight;
+            }
+          }
+
+          function stopReveal() {
+            if (revealTimer !== null) {
+              clearInterval(revealTimer);
+              revealTimer = null;
+            }
+            if (tab.revealCancel === stopReveal) tab.revealCancel = null;
+          }
+
+          function finalize() {
+            if (finalized) return;
+            finalized = true;
+            stopReveal();
+            tab.busy = false;
+            tab.abortController = null;
+            if (live2d) live2d.react(failed ? "error" : "reply-end");
+            if (state.tabs.some((t) => t.id === tab.id)) {
+              renderChatLog(tab);
+              updateChatSendState(tab, false);
+            }
+          }
+
+          function tickReveal() {
+            budget += charsPerTick;
+            const next = Math.min(fullReply.length, Math.floor(budget));
+            if (next !== shown) {
+              shown = next;
+              paintReveal();
+              if (live2d) live2d.react("chunk", { text: botMsg.content });
+            }
+            if (streamDone && shown >= fullReply.length) {
+              if (!botMsg.content)
+                botMsg.content = "(Yuki did not send a reply.)";
+              botMsg.streaming = false;
+              finalize();
+            }
+          }
+
+          function startReveal() {
+            if (revealTimer !== null) return;
+            tab.revealCancel = stopReveal;
+            revealTimer = setInterval(tickReveal, 24);
+          }
 
           try {
             const result = await chatApi.sendMessage(trimmed, {
               signal: tab.abortController.signal,
               onChunk: (chunk) => {
                 if (!state.tabs.some((t) => t.id === tab.id)) return;
-                if (live2d) {
-                  if (!replyStarted) {
-                    replyStarted = true;
-                    live2d.react("reply-start");
-                  } else {
-                    live2d.react("chunk");
-                  }
+                fullReply += chunk;
+                const duration = Math.min(
+                  2600,
+                  Math.max(1100, fullReply.length * 22),
+                );
+                charsPerTick = fullReply.length / (duration / 24);
+                if (live2d && !replyStarted) {
+                  replyStarted = true;
+                  live2d.react("reply-start", { text: fullReply });
                 }
-                botMsg.content += chunk;
-                const root = getChatRoot(tab);
-                const body =
-                  root &&
-                  root.querySelector(
-                    `[data-chat-msg-id="${botMsg.id}"] .chat-body`,
-                  );
-                if (body) {
-                  body.innerHTML = formatChatText(botMsg.content);
-                  const log = root.querySelector("[data-chat-log]");
-                  if (log) log.scrollTop = log.scrollHeight;
-                }
+                startReveal();
               },
             });
-            botMsg.streaming = false;
             tab.sessionId = result.sessionId;
-            if (!botMsg.content)
+            streamDone = true;
+            if (!fullReply) {
               botMsg.content = "(Yuki did not send a reply.)";
+              botMsg.streaming = false;
+              finalize();
+            }
           } catch (err) {
+            stopReveal();
             botMsg.streaming = false;
             if (err && err.name !== "AbortError") {
               failed = true;
@@ -1749,19 +1812,14 @@
               );
             }
           } finally {
-            tab.busy = false;
-            tab.abortController = null;
-            if (live2d) live2d.react(failed ? "error" : "reply-end");
-            if (state.tabs.some((t) => t.id === tab.id)) {
-              renderChatLog(tab);
-              updateChatSendState(tab, false);
-            }
+            if (!finalized && revealTimer === null) finalize();
           }
         }
 
         function startNewChatSession(tab) {
           const chatApi = window.PortfolioChatbot;
           if (chatApi) chatApi.clearSessionId();
+          if (tab.revealCancel) tab.revealCancel();
           if (tab.abortController) tab.abortController.abort();
           tab.sessionId = null;
           tab.busy = false;
@@ -2597,6 +2655,7 @@
             window.PortfolioGames.disposeTab(closingTab);
           }
           if (closingTab && closingTab.kind === "chat") {
+            if (closingTab.revealCancel) closingTab.revealCancel();
             if (closingTab.abortController) closingTab.abortController.abort();
             if (
               window.PortfolioYukiLive2D &&

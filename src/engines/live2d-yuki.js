@@ -18,7 +18,11 @@
   let currentTabId = null;
   let speaking = false;
   let speakingPulse = 0;
+  let gestureTimer = null;
+  let replyClassified = false;
+  let chosenReplyMotion = "Flick";
   let tapHandlersRegistered = false;
+  const REPLY_GESTURES = ["Tap@Body", "Tap", "Flick@Body"];
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -139,12 +143,41 @@
     return mountPromise;
   }
 
+  function clearGestureTimer() {
+    if (gestureTimer !== null) {
+      clearInterval(gestureTimer);
+      gestureTimer = null;
+    }
+  }
+
+  function chooseReplyMotion(text) {
+    const s = String(text || "").toLowerCase();
+    if (/^(hi|hai|halo|hello|hey|selamat|pagi|siang|sore|malam|yo)\b/.test(s))
+      return "Tap";
+    if (
+      /(terima kasih|makasih|terimakasih|thanks|thank you|mantap|keren|hebat|senang|suka)/.test(
+        s,
+      )
+    )
+      return "Tap@Body";
+    if (
+      /(proyek|project|skill|stack|kode|code|teknologi|tech|github|portofolio|portfolio)/.test(
+        s,
+      )
+    )
+      return "Flick@Body";
+    return "Flick";
+  }
+
   function unmount() {
     generation++;
     mountPromise = null;
     pendingContainer = null;
     speaking = false;
     speakingPulse = 0;
+    replyClassified = false;
+    chosenReplyMotion = "Flick";
+    clearGestureTimer();
     if (!mounted) return;
     try {
       if (window.Live2dWidget) window.Live2dWidget.release();
@@ -155,28 +188,56 @@
     currentTabId = null;
   }
 
-  function react(kind) {
+  function react(kind, detail = {}) {
     if (!mounted) return;
     switch (kind) {
       case "greeting":
       case "user-message":
         playMotion("Tap", 2);
         break;
-      case "reply-start":
+      case "reply-start": {
         speaking = true;
         speakingPulse = Date.now();
-        playMotion("Flick", 2);
+        replyClassified = false;
+        chosenReplyMotion = chooseReplyMotion(detail.text);
+        playMotion(chosenReplyMotion, 3);
+        clearGestureTimer();
+        let gestureIndex = 0;
+        gestureTimer = setInterval(() => {
+          if (!speaking || !mounted) {
+            clearGestureTimer();
+            return;
+          }
+          playMotion(
+            REPLY_GESTURES[gestureIndex % REPLY_GESTURES.length],
+            3,
+          );
+          gestureIndex++;
+        }, 3600);
         break;
+      }
       case "chunk":
         speaking = true;
         speakingPulse = Date.now();
+        if (!replyClassified && detail.text && detail.text.length >= 80) {
+          replyClassified = true;
+          const motion = chooseReplyMotion(detail.text);
+          if (motion !== chosenReplyMotion) {
+            chosenReplyMotion = motion;
+            playMotion(motion, 3);
+          }
+        }
         break;
       case "reply-end":
         speaking = false;
+        replyClassified = false;
+        clearGestureTimer();
         break;
       case "error":
         speaking = false;
-        playMotion("FlickDown", 2);
+        replyClassified = false;
+        clearGestureTimer();
+        playMotion("FlickDown", 3);
         break;
       default:
         break;
